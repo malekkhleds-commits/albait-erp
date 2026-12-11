@@ -1,0 +1,30 @@
+name: CI
+on:
+  push:
+  pull_request:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: الملف المبني مطابق للمصدر
+        run: |
+          python3 app/build.py
+          git diff --exit-code -- app/index.html "app/Albait erp v5 light ui.html"
+      - name: اختبارات الواجهة
+        run: |
+          for f in app/tests/*.test.js; do node "$f" || exit 1; done
+      - name: اختبارات النواة المحاسبية
+        run: node core/tests/erp-core.test.js
+      - name: اختبارات الخادم والنسخ الاحتياطي
+        run: |
+          node server/tests/server.test.js
+          node server/tests/backup.test.js
+      - name: تجهيز مجلد النشر
+        run: sh scripts/build-dist.sh

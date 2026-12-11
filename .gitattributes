@@ -1,0 +1,6 @@
+*.xlsx binary
+*.xls binary
+*.png binary
+*.jpg binary
+*.sqlite binary
+* text=auto eol=lf

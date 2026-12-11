@@ -1,0 +1,16 @@
+# بيانات محلية وخادم
+server/data/
+*.sqlite
+*.sqlite-journal
+*.db
+backups/
+# بناء وأدوات
+dist/
+node_modules/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+*.log
+# لقطات الاختبار المؤقتة
+e2e/_shots/

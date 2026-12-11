@@ -1,0 +1,12 @@
+# إعدادات Netlify. النشر ملفات ثابتة فقط، والبناء يعيد تجميع الواجهة من المصدر.
+[build]
+  command = "sh scripts/build-dist.sh"
+  publish = "dist"
+
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    X-Frame-Options = "DENY"
+    Referrer-Policy = "same-origin"
+    Permissions-Policy = "camera=(self)"
