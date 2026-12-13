@@ -20,8 +20,8 @@ with sync_playwright() as p:
     main = pg.locator('main')
     J = lambda expr: pg.evaluate(expr)
     INV = "ERP.invoiceStatuses(ST.book,ST.ledger)"
-    cash_sar = lambda: J("ERP.trialBalance(ST.book).accounts['cash.SAR']||0")
-    ar = lambda party: J(f"ERP.balance(ST.ledger,'AR:{party}','SAR')")
+    cash_sar = lambda: J("ERP.trialBalance(ST.book).accounts['cash.YER']||0")
+    ar = lambda party: J(f"ERP.balance(ST.ledger,'AR:{party}','YER')")
 
     # ---- 1) نوع الفاتورة مطلوب ----
     pg.locator('nav button', has_text='المبيعات').click()
@@ -31,7 +31,7 @@ with sync_playwright() as p:
     ok('invoice type selector shown; advance disabled until a type is chosen')
     before = J("ST.book.docs.filter(d=>d.type==='sale').length")
     f.locator('input[name=p]').fill('زبون جديد'); f.locator('input[name=d]').fill('2026-12-05')
-    r0 = pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('A'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('30.00')
+    r0 = pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('A'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('30')
     f.locator('button', has_text='حفظ الفاتورة').click()
     assert f.locator('select[name=st]').evaluate('e => !e.checkValidity()'), 'type select must be required'
     assert J("ST.book.docs.filter(d=>d.type==='sale').length") == before
@@ -46,27 +46,27 @@ with sync_playwright() as p:
     expect(pg.locator('#toast')).to_contain_text('الفاتورة النقدية')
     cid = J("ST.book.docs.filter(d=>d.type==='sale').slice(-1)[0].id")
     d = J(f"ST.book.docs.find(x=>x.id==='{cid}')")
-    assert d['saleType'] == 'cash' and d['paidMinor'] == 3000 and d['restMinor'] == 0, d
-    # ميزان المراجعة بالعملة الأساسية: 30.00 ريال × سعر 410 = 12,300 يمني
-    assert cash_sar() - c0 == 12300 and ar('زبون جديد') == 0
+    assert d['saleType'] == 'cash' and d['paidMinor'] == 30 and d['restMinor'] == 0, d
+    # البيع بالريال اليمني فقط (العملة الأساسية): الصندوق يزيد بقيمة الفاتورة كما هي
+    assert cash_sar() - c0 == 30 and ar('زبون جديد') == 0
     assert J(f"{INV}['{cid}'].status") == 'paid'
-    ok('cash invoice: paid 30.00 SAR into cash, no receivable, status paid')
+    ok('cash invoice: paid 30 YER into cash, no receivable, status paid')
 
     # ---- 3) آجلة مع دفعة مقدمة ----
     f = pg.locator('form:has(select[name=st])')
     f.locator('input[name=p]').fill('زبون جديد'); f.locator('input[name=d]').fill('2026-12-05')
-    r0 = pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('B'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('50.00')
+    r0 = pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('B'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('50')
     f.locator('select[name=st]').select_option('credit')
     assert f.locator('input[name=pd]').is_enabled()
     expect(pg.locator('#saleTypeNote')).to_contain_text('ديناً على الزبون')
-    f.locator('input[name=pd]').fill('20.00')
+    f.locator('input[name=pd]').fill('20')
     f.locator('button', has_text='حفظ الفاتورة').click()
     expect(pg.locator('#toast')).to_contain_text('الفاتورة الآجلة')
     kid = J("ST.book.docs.filter(d=>d.type==='sale').slice(-1)[0].id")
     s = J(f"{INV}['{kid}']")
-    assert s['saleType'] == 'credit' and s['status'] == 'partial' and s['remainingMinor'] == 3000 and s['advanceMinor'] == 2000, s
-    assert ar('زبون جديد') == 3000
-    ok('credit invoice with 20.00 advance: receivable 30.00 posted to customer, status partial')
+    assert s['saleType'] == 'credit' and s['status'] == 'partial' and s['remainingMinor'] == 30 and s['advanceMinor'] == 20, s
+    assert ar('زبون جديد') == 30
+    ok('credit invoice with 20.00 advance: receivable 30 posted to customer, status partial')
 
     # ---- 4) حالة الفاتورة والجدول في الصفحة ----
     expect(main).to_contain_text('مدفوعة جزئياً')
@@ -86,8 +86,8 @@ with sync_playwright() as p:
     fs.locator('button:has-text("تسجيل التسديد")').click()
     expect(pg.locator('#toast')).to_contain_text('تم تسجيل التسديد')
     s = J(f"{INV}['{kid}']")
-    assert s['status'] == 'partial' and s['settledMinor'] == 1000 and s['remainingMinor'] == 2000, s
-    assert ar('زبون جديد') == 2000
+    assert s['status'] == 'partial' and s['settledMinor'] == 10 and s['remainingMinor'] == 20, s
+    assert ar('زبون جديد') == 20
     ok('partial settlement 10.00: invoice still partial, balance and remaining updated')
 
     fs = pg.locator('form:has(input[name=a])')
@@ -111,7 +111,7 @@ with sync_playwright() as p:
     J("REP.kind='saletype'; render()")
     expect(main).to_contain_text('نقدية (عدد)')
     expect(main).to_contain_text('حالة الفواتير الآجلة في الفترة')
-    expect(main).to_contain_text('32,800')  # الآجل: 12,300 (SAL-0001) + 20,500 (الفاتورة الجديدة) بالريال اليمني
+    expect(main).to_contain_text('12,350')  # الآجل بالريال اليمني: 12,300 (SAL-0001) + 50 (الفاتورة الجديدة)
     ok('sales by type report: cash and credit totals per period and status breakdown')
 
     # ---- 8) طباعة الفاتورة: النوع والحالة ----

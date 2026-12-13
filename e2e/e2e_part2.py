@@ -34,13 +34,15 @@ with sync_playwright() as p:
     assert J("ERP.trialBalance(ST.book).balanced")==True
     ok('sale return: AR cleared, stock restored, journal balanced')
 
-    # returning more than remains is refused
+    # after the full return above the form offers no line to return (the UI blocks it),
+    # and the core must refuse the same return if it is attempted anyway
     f=pg.locator('form:has(input[name=o][placeholder="SAL-0001"])')
     f.locator('input[name=o]').fill('SAL-0001'); f.locator('input[name=d]').fill('2026-12-05')
-    rl=pg.locator('#rlines .rt').first; rl.locator('.it').select_option('A'); rl.locator('.qt').fill('1')
-    f.locator('button', has_text='حفظ المرتجع').click(); pg.wait_for_timeout(120)
-    assert 'المتبقي' in toast(), toast()
-    ok('second return of same sold quantity refused')
+    assert pg.locator('#rlines .rt').count()==0, 'no return rows once everything was returned'
+    assert 'لا توجد كميات متبقية' in pg.inner_text('#rlines')
+    refused=pg.evaluate("(()=>{try{ERP.saleReturn({book:ST.book,stock:ST.stock,ledger:ST.ledger,rates:ST.rates},{id:'SRT-PROBE',origin:'SAL-0001',date:'2026-12-05',lines:[{item:'A',qty:1}]});return 'accepted'}catch(e){return e.message}})()")
+    assert 'المتبقي' in refused, refused
+    ok('second return of same sold quantity refused (UI offers no line, core rejects)')
 
     # ---- purchase return: return 1 of PUR-0001 A (2 units), refund 0 -> AP reduced
     tab('المشتريات')
@@ -62,12 +64,12 @@ with sync_playwright() as p:
     tab('الصندوق والتحويل')
     f=pg.locator('form:has(input[name=sa])')
     f.locator('input[name=d]').fill('2026-12-05'); f.locator('input[name=sa]').fill('20'); f.locator('input[name=ba]').fill('7900')
-    f.locator('button', has_text='تسجيل الصرف').click(); pg.wait_for_timeout(120)
+    f.locator('button', has_text='تسجيل صرف العملة').click(); pg.wait_for_timeout(120)
     assert 'تم تسجيل الصرف' in toast(), toast()
     ok('currency exchange recorded')
     f=pg.locator('form:has(input[name=sa])')
     f.locator('input[name=d]').fill('2026-12-07'); f.locator('input[name=sa]').fill('1'); f.locator('input[name=ba]').fill('1')
-    f.locator('button', has_text='تسجيل الصرف').click(); pg.wait_for_timeout(120)
+    f.locator('button', has_text='تسجيل صرف العملة').click(); pg.wait_for_timeout(120)
     assert 'لا يوجد سعر' in toast(), toast()
     ok('exchange on a date with no rate refused')
 
@@ -123,14 +125,15 @@ with sync_playwright() as p:
     ok('owner sees the audit log')
 
     # ---- 15 reports render without errors
+    J("ST.me='u1'")  # الاختبار السابق انتقل إلى حساب المدير؛ التقارير تُفحص بحساب المالك
     tab('القيود والتقارير')
     kinds=['pur','sal','pl','cogs','stock','ar','ap','aging','partners','capital','curbal','cashmove','cashflow','journal','corr']
     for k in kinds:
-        pg.locator('select').first.select_option(k); pg.wait_for_timeout(80)
+        pg.locator('select:has(option[value="pl"])').select_option(k); pg.wait_for_timeout(80)
         txt=pg.locator('main').inner_text()
         assert len(txt)>50, k
     ok('all 15 reports render')
-    pg.locator('select').first.select_option('pl'); pg.wait_for_timeout(80)
+    pg.locator('select:has(option[value="pl"])').select_option('pl'); pg.wait_for_timeout(80)
     expect(pg.locator('main')).to_contain_text('صافي الربح')
     ok('P&L shows net profit line')
     expect(pg.locator('main')).to_contain_text('متوازن')

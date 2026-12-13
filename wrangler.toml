@@ -1,0 +1,5 @@
+# Cloudflare Pages configuration.
+# Ensure the Pages project name in the dashboard/CLI matches this value.
+name = "albait-erp-v5"
+pages_build_output_dir = "./dist"
+compatibility_date = "2026-12-13"

@@ -47,7 +47,7 @@ with sync_playwright() as p:
         pg.select_option('#lines .ln select.it', 'B')
         pg.select_option('#lines .ln select.un', 'كرتون (اختبار)')
         pg.fill('#lines .ln input.qt', '2'); pg.fill('#lines .ln input.pr', '120')
-        pg.click('button:has-text("حفظ الفاتورة")'); pg.wait_for_timeout(200)
+        pg.click('button:has-text("اعتماد وترحيل الشراء")'); pg.wait_for_timeout(200)
         check(P + 'carton purchase adds 2 × 12 = 24 pieces', stock(pg, 'B') - b0 == 24 and count(pg, 'purchase') == pu0 + 1, (stock(pg, 'B') - b0, pg.evaluate('ST.audit.slice(-1)[0]')))
         # ----- مصروف -----
         e0 = pg.evaluate("ST.audit.length")

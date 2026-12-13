@@ -1,4 +1,4 @@
-# إعدادات Netlify. النشر ملفات ثابتة فقط، والبناء يعيد تجميع الواجهة من المصدر.
+# Netlify deploys static frontend files only. The SQLite Node server is not deployed here.
 [build]
   command = "sh scripts/build-dist.sh"
   publish = "dist"
@@ -8,5 +8,11 @@
   [headers.values]
     X-Content-Type-Options = "nosniff"
     X-Frame-Options = "DENY"
-    Referrer-Policy = "same-origin"
-    Permissions-Policy = "camera=(self)"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(self), microphone=(), geolocation=()"
+    Cache-Control = "no-cache, no-store, must-revalidate"
+
+[[headers]]
+  for = "/index.html"
+  [headers.values]
+    Cache-Control = "no-cache, no-store, must-revalidate"

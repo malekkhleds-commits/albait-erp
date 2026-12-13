@@ -36,7 +36,7 @@ with sync_playwright() as p:
     f.locator('button', has_text='حفظ المصروف').click(); pg.wait_for_timeout(120)
     assert 'لا يكفي' in toast(), toast()
     ok('expense larger than cash on hand refused (no negative cash)')
-    tab('القيود والتقارير'); pg.locator('select').first.select_option('pl'); pg.wait_for_timeout(80)
+    tab('القيود والتقارير'); pg.locator('select:has(option[value="pl"])').select_option('pl'); pg.wait_for_timeout(80)
     expect(pg.locator('main')).to_contain_text('مصاريف تشغيلية')
     ok('P&L shows operating expenses')
     tab('الصندوق والتحويل')

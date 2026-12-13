@@ -94,6 +94,32 @@ const withoutAudit = (s) => { const c = JSON.parse(JSON.stringify(s)); c.audit =
     assert.strictEqual(h.run('ST.stock.A.value'), before.value + 3 * 50, 'value added at cost, old value kept');
   });
 
+  await t('existing item + add quantity: imported SAR sale price updates the item price and converts to YER at invoice rate', async () => {
+    const h = base();
+    const date = h.run('todayIso()');
+    const beforeQty = h.run('ST.stock.A.qty');
+    h.run(`ST.rates.push({ currency: 'SAR', date: ${JSON.stringify(date)}, rate: '410', source: 'TEST' })`);
+    await h.ctx.xiLoadBuffer(xlsx(h, [H, row({ name: 'اسم لا يتغير', code: 'A', qty: 2, cost: '25', costCur: 'YER', sale: '10.00', saleCur: 'SAR' })]), 'prices-and-qty.xlsx');
+    assert.strictEqual(h.run('XI.mode'), 'add');
+    h.run('xiCommit()');
+    assert.strictEqual(h.run('XI_LAST.ok'), true, h.run('XI_LAST.lines.join('|')'));
+    assert.strictEqual(h.run('ST.items.A.name'), 'زيت');
+    assert.strictEqual(h.run('ST.items.A.sale.cur'), 'SAR');
+    assert.strictEqual(h.run('ST.items.A.sale.minor'), 1000);
+    assert.strictEqual(h.run('itemYerPrice(ST.items.A, todayIso())'), 4100);
+    assert.strictEqual(h.run('ST.stock.A.qty'), beforeQty + 2);
+  });
+
+  await t('existing item + add quantity: blank imported sale price preserves the manually maintained item price', async () => {
+    const h = base();
+    h.run('ST.items.A.sale = { cur: "YER", minor: 5200 }');
+    await h.ctx.xiLoadBuffer(xlsx(h, [H, row({ name: 'اسم لا يتغير', code: 'A', qty: 1, cost: '10', costCur: 'YER' })]), 'no-price.xlsx');
+    h.run('xiCommit()');
+    assert.strictEqual(h.run('XI_LAST.ok'), true, h.run('XI_LAST.lines.join('|')'));
+    assert.strictEqual(h.run('ST.items.A.sale.cur'), 'YER');
+    assert.strictEqual(h.run('ST.items.A.sale.minor'), 5200);
+  });
+
   await t('existing item + update mode: master data changes, quantity does not', async () => {
     const h = base();
     const before = JSON.parse(h.run('JSON.stringify(ST.stock.A)'));

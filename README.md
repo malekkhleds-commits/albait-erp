@@ -20,15 +20,22 @@ sh run/run.sh        # الواجهة وحدها على http://localhost:8080/in
 ```
 for f in app/tests/*.test.js; do node "$f"; done
 node core/tests/erp-core.test.js
+node core/tests/warehouse.test.js
+node core/tests/scenarios.test.js
 node server/tests/server.test.js
 node server/tests/backup.test.js
+node server/tests/receipts-backup.test.js
+python3 e2e/purchase_import_e2e.py  # يتطلب Playwright وChromium. المسار اختياري عبر CHROMIUM_PATH
 ```
 
-## النشر على Netlify
-1. ارفع المستودع إلى GitHub.
-2. في Netlify: Add new site > Import an existing project > GitHub، واختر المستودع.
-3. الإعدادات تُقرأ من `netlify.toml` تلقائياً: أمر البناء `sh scripts/build-dist.sh` ومجلد النشر `dist`. لا تحتاج تغيير شيء.
-4. كل دفع إلى الفرع الرئيسي ينشر الموقع تلقائياً. اختبارات CI تعمل على GitHub قبل ذلك.
+## النشر على GitHub وNetlify وCloudflare Pages
+راجع الدليل العربي الكامل: `docs/DEPLOYMENT_AR.md`.
+
+- GitHub: يتضمن المشروع CI. سير عمل نشر GitHub Pages **يدوي فقط** (workflow_dispatch) ولا يُنشر شيء تلقائياً عند الدفع.
+- Netlify: الإعدادات موجودة في `netlify.toml`؛ أمر البناء `sh scripts/build-dist.sh` ومجلد النشر `dist`.
+- Cloudflare Pages: أمر البناء `sh scripts/build-dist.sh` ومجلد النشر `dist`. ملفات `_headers` و`_redirects` تُنسخ تلقائياً إلى مجلد النشر. يمكن الربط من لوحة Cloudflare أو استخدام سير عمل GitHub Actions اليدوي بعد إضافة الأسرار المطلوبة.
+
+**مهم:** هذه منصات لنشر الواجهة الثابتة فقط. لا تنشر قاعدة SQLite أو `server/` معها. تخزين الواجهة الحالية محلي في متصفح كل جهاز ولا يزامن البيانات بين المستخدمين. الخادم الاختياري يحتاج استضافة Node دائمة وقرصاً دائماً، ولم يتم تحويله إلى serverless ضمن هذا الإصدار.
 
 ## تحديث الواجهة
 1. عدّل `app/app.js` أو `app/app.html.tpl` أو `core/lib/erp-core.js`.
@@ -39,3 +46,12 @@ node server/tests/backup.test.js
 - نسخة Netlify تحفظ البيانات في **متصفح كل جهاز** (localStorage). لا تتشارك البيانات بين الأجهزة أو المستخدمين، ولا تُحفظ على خادم.
 - للعمل الجماعي والنسخ الاحتياطي المركزي استخدم الخادم في `server/` على جهاز أو خادم خاص بك.
 - زر «بيانات الاختبار» في الإعدادات يستبدل كل البيانات. لا تستخدمه في الإنتاج.
+
+## تقارير الإصدار
+- `docs/release/TEST_REPORT_AR.md`: الاختبارات المنفّذة والفاشلة وغير المنفّذة.
+- `docs/release/SECURITY_REPORT_AR.md`: التقرير الأمني.
+- `docs/release/PENDING_APPROVALS_AR.md`: بنود تحتاج موافقتك قبل التنفيذ (منها خطر فقدان البيانات).
+- `docs/release/DEPLOY_CHECKLIST_AR.md`: قائمة النشر.
+- `docs/release/CHANGELOG_AR.md`: الملفات المعدّلة والمضافة.
+- `docs/release/OPERATION_TODAY_AR.md`: التشغيل اليوم على جهاز المكتب والخطوات الآمنة.
+- `tools/verify-backup.js`: فحص للقراءة فقط لنسخة أو نص خام من جهاز المكتب قبل أي ترحيل.

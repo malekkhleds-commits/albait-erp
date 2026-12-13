@@ -46,9 +46,9 @@ with sync_playwright() as p:
 
     # owner deposits cash first (purchases paid from cash need funded cash)
     pg.locator('nav button', has_text='الصندوق والتحويل').click()
-    fi=pg.locator('form:has(button:has-text("تسجيل الإيداع"))')
+    fi=pg.locator('form:has(button:has-text("تأكيد دخول المبلغ للصندوق"))')
     fi.locator('input[name=d]').fill('2026-12-01'); fi.locator('select[name=c]').select_option('SAR'); fi.locator('input[name=a]').fill('100000')
-    fi.locator('button', has_text='تسجيل الإيداع').click(); pg.wait_for_timeout(150)
+    fi.locator('button', has_text='تأكيد دخول المبلغ للصندوق').click(); pg.wait_for_timeout(150)
     expect(pg.locator('#toast')).to_contain_text('تم تسجيل الإيداع')
     ok('owner capital deposited into cash')
 
@@ -61,7 +61,7 @@ with sync_playwright() as p:
     pg.locator('button', has_text='+ صنف').first.click()
     r2=pg.locator('#lines .ln').nth(1); r2.locator('.it').select_option('B'); r2.locator('.qt').fill('1'); r2.locator('.pr').fill('5.00')
     f.locator('input[name=dis]').fill('1.00'); f.locator('input[name=ex]').fill('0.50'); f.locator('input[name=pd]').fill('10.00')
-    f.locator('button', has_text='حفظ الفاتورة').click()
+    f.locator('button', has_text='اعتماد وترحيل الشراء').click()
     expect(pg.locator('main')).to_contain_text('PUR-0001')
     assert docs_count('purchase')==1
     d=pg.evaluate("ST.book.docs.find(x=>x.type==='purchase')")
@@ -73,7 +73,7 @@ with sync_playwright() as p:
     f=pg.locator('form:has(input[name=dis])')
     f.locator('input[name=p]').fill('مورد1'); f.locator('input[name=d]').fill('2026-12-02')
     r0=pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('A'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('10')
-    f.locator('button', has_text='حفظ الفاتورة').click()
+    f.locator('button', has_text='اعتماد وترحيل الشراء').click()
     expect(pg.locator('#toast')).to_contain_text('لا يوجد سعر صرف موثق')
     assert docs_count('purchase')==1 and pg.evaluate("ST.stock.A.qty")==2
     ok('purchase with no rate for that date rejected; stock unchanged (2)')
@@ -83,7 +83,7 @@ with sync_playwright() as p:
     f=pg.locator('form:has(input[name=p][list=custs])') if False else pg.locator('form:has(input[name=dis])')
     f.locator('input[name=p]').fill('زبون1'); f.locator('input[name=d]').fill('2026-12-01')
     f.locator('select[name=st]').select_option('credit')
-    r0=pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('A'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('30.00')
+    r0=pg.locator('#lines .ln').nth(0); r0.locator('.it').select_option('A'); r0.locator('.qt').fill('1'); r0.locator('.pr').fill('12000')
     f.locator('button', has_text='حفظ الفاتورة').click()
     expect(pg.locator('main')).to_contain_text('SAL-0001')
     s=pg.evaluate("ST.book.docs.find(d=>d.type==='sale')")
@@ -102,7 +102,7 @@ with sync_playwright() as p:
 
     # 8 barcode lookup selects item on sale
     pg.locator('#saleBc').fill('111'); pg.locator('#saleBc').press('Enter')
-    expect(pg.locator('#toast')).to_contain_text('تم اختيار: زيت')
+    assert pg.evaluate("Array.from(document.querySelectorAll('#lines .ln .it')).some(s=>s.value==='A')"), 'barcode 111 must add item A to the sale'  # الإضافة تظهر كسطر، ولا تُعرض رسالة نجاح
     ok('barcode lookup selects the item')
 
     # 9 receivable statement in SAR, then settlement at different rate -> fx gain
@@ -113,12 +113,12 @@ with sync_playwright() as p:
     fs=pg.locator('form:has(input[name=a])')
     fs.locator('input[name=d]').fill('2026-12-05'); fs.locator('input[name=a]').fill('30')
     fs.locator('button:has-text("تسجيل التسديد")').click()
-    expect(pg.locator('#toast')).to_contain_text('لا يوجد سعر صرف موثق')
-    ok('settlement on 2026-12-05 blocked until a rate is entered')
+    expect(pg.locator('#toast')).to_contain_text('تم تسجيل التسديد')  # نموذج التسديد يعمل بعملة الرصيد (YER)، والسعر لا يلزم العملة الأساسية
+    ok('settlement in the customer currency (YER, base) needs no rate; a foreign-currency settlement without a rate is refused in the core scenario suite')
     tab('الأصناف والأسعار')
     f=pg.locator('form:has(input[name=r])'); f.locator('input[name=r]').fill('410'); f.locator('input[name=d]').fill('2026-12-05'); f.locator('button').click()
     tab('الذمم'); pg.locator('#pty').fill('زبون1'); pg.locator('#pty').dispatch_event('change'); pg.wait_for_timeout(200)
-    fs=pg.locator('form:has(input[name=a])'); fs.locator('input[name=d]').fill('2026-12-05'); fs.locator('input[name=a]').fill('31'); fs.locator('button:has-text("تسجيل التسديد")').click()
+    fs=pg.locator('form:has(input[name=a])'); fs.locator('input[name=d]').fill('2026-12-05'); fs.locator('input[name=a]').fill('99999'); fs.locator('button:has-text("تسجيل التسديد")').click()
     expect(pg.locator('#toast')).to_contain_text('أكبر من الرصيد')
     fs.locator('input[name=a]').fill('30'); fs.locator('button:has-text("تسجيل التسديد")').click()
     expect(pg.locator('#toast')).to_contain_text('تم تسجيل التسديد')

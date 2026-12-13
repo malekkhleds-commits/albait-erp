@@ -184,8 +184,10 @@ function normLines(lines, cur) {
     if (price <= 0) fail('سعر الوحدة يجب أن يكون أكبر من صفر (لا أصناف مجانية في هذه النواة)');
     const item = String(l.item);
     const net = price * l.qty;
-    if (pos[item] !== undefined) { out[pos[item]].qty += l.qty; out[pos[item]].net += net; }
-    else { pos[item] = out.length; out.push({ item, qty: l.qty, net }); }
+    const warehouse = l.warehouse ? String(l.warehouse) : '';
+    const key = item + '\u0000' + warehouse;
+    if (pos[key] !== undefined) { out[pos[key]].qty += l.qty; out[pos[key]].net += net; }
+    else { pos[key] = out.length; out.push({ item, warehouse, qty: l.qty, net }); }
   }
   return out;
 }
@@ -243,8 +245,18 @@ function purchase(ctx, inv) {
   const ref = 'PUR:' + inv.id;
 
   const work = clone(stock);
+  const whWork = ctx.warehouseStocks ? clone(ctx.warehouseStocks) : null;
+  const defaultWarehouse = String(inv.warehouse || 'main');
+  if (whWork && !whWork[defaultWarehouse]) fail('المستودع الافتراضي المحدد غير موجود');
   const costs = allocate(t.totalBase, lines.map((l) => l.net));
-  lines.forEach((l, i) => receive(work, l.item, l.qty, costs[i]));
+  const lineWarehouses = lines.map((l) => String(l.warehouse || defaultWarehouse));
+  if (whWork) lineWarehouses.forEach((warehouse) => {
+    if (!whWork[warehouse]) fail('المستودع المحدد غير موجود: ' + warehouse);
+  });
+  lines.forEach((l, i) => {
+    receive(work, l.item, l.qty, costs[i]);
+    if (whWork) receive(whWork[lineWarehouses[i]], l.item, l.qty, costs[i]);
+  });
 
   if (t.paid > 0) needCash(book, cur, t.paid, 'دفع فاتورة الشراء');
   const jl = [line('inventory', 'dr', cur, t.net, t.totalBase, t.rm)];
@@ -253,6 +265,7 @@ function purchase(ctx, inv) {
 
   const e = commit(book, { ref, date: inv.date, memo: 'فاتورة شراء ' + inv.id, by: inv.by || '' }, jl);
   swapState(stock, work);
+  if (whWork) swapState(ctx.warehouseStocks, whWork);
   if (t.restMinor > 0) {
     ledger.moves.push({ key: 'AP:' + inv.party, party: inv.party, currency: cur,
       amount: t.restMinor, base: t.restBase, date: inv.date, ref });
@@ -262,7 +275,7 @@ function purchase(ctx, inv) {
     rate: t.rm, netMinor: t.net, totalBase: t.totalBase, paidMinor: t.paid,
     paidBase: t.paidBase, restMinor: t.restMinor, restBase: t.restBase, entry: e.id,
     subMinor: t.sub, retSubMinor: 0, retNetMinor: 0, retBase: 0,
-    lines: lines.map((l, i) => ({ item: l.item, qty: l.qty, netMinor: l.net, costBase: costs[i], retQty: 0, retNet: 0, retCost: 0 })),
+    warehouse: defaultWarehouse, lines: lines.map((l, i) => ({ item: l.item, qty: l.qty, netMinor: l.net, costBase: costs[i], warehouse: lineWarehouses[i], retQty: 0, retNet: 0, retCost: 0 })),
   };
   book.docs.push(doc);
   return doc;
@@ -303,11 +316,19 @@ function sale(ctx, inv) {
   if (book.refs.has(refS) || book.refs.has(refC)) fail('تكرار: فاتورة البيع ' + inv.id + ' مُسجَّلة من قبل');
 
   const work = clone(stock);
+  const whWork = ctx.warehouseStocks ? clone(ctx.warehouseStocks) : null;
   let cogs = 0;
   const detail = lines.map((l) => {
-    const c = issue(work, l.item, l.qty);
+    let c, warehouse = l.warehouse || inv.warehouse || 'main';
+    if (whWork) {
+      if (!whWork[warehouse]) fail('المستودع المحدد غير موجود للصنف ' + l.item);
+      c = issue(whWork[warehouse], l.item, l.qty);
+      const aggregate = work[l.item];
+      if (!aggregate || aggregate.qty < l.qty || aggregate.value < c) fail('رصيد المخزون الإجمالي غير متسق للصنف ' + l.item);
+      aggregate.qty -= l.qty; aggregate.value -= c;
+    } else c = issue(work, l.item, l.qty);
     cogs += c;
-    return { item: l.item, qty: l.qty, netMinor: l.net, costBase: c, retQty: 0, retNet: 0, retCost: 0 };
+    return { item: l.item, qty: l.qty, warehouse, netMinor: l.net, costBase: c, retQty: 0, retNet: 0, retCost: 0 };
   });
 
   const jl = [];
@@ -321,6 +342,7 @@ function sale(ctx, inv) {
       [line('cogs', 'dr', BASE, cogs, cogs, r1), line('inventory', 'cr', BASE, cogs, cogs, r1)]);
   }
   swapState(stock, work);
+  if (whWork) swapState(ctx.warehouseStocks, whWork);
   if (t.restMinor > 0) {
     ledger.moves.push({ key: 'AR:' + inv.party, party: inv.party, currency: cur,
       amount: t.restMinor, base: t.restBase, date: inv.date, ref: refS });
@@ -588,6 +610,24 @@ function injectCapital(ctx, p) {
   return en;
 }
 
+/** تحويل نقد من الصندوق إلى المالك؛ تخفيض صافي رأس مال المالك وليس مصروفاً. */
+function withdrawOwnerCash(ctx, p) {
+  const { book, rates } = ctx;
+  if (!p.id || !p.date) fail('رقم وتاريخ التحويل مطلوبان');
+  const ref = 'OWNOUT:' + p.id;
+  if (book.refs.has(ref)) fail('تكرار: ' + p.id);
+  const cur = p.currency;
+  const m = toMinor(p.amount, cur);
+  if (m <= 0) fail('مبلغ التحويل يجب أن يكون أكبر من صفر');
+  needCash(book, cur, m, 'التحويل إلى المالك');
+  const rm = rateFor(rates, cur, p.date);
+  const b = toBase(m, cur, rm);
+  const en = commit(book, { ref, date: p.date, memo: 'تحويل من الصندوق إلى المالك', by: p.by || '' },
+    [line('owner_capital', 'dr', cur, m, b, rm), line('cash.' + cur, 'cr', cur, m, b, rm)]);
+  book.docs.push({ type: 'owner_withdrawal', id: p.id, date: p.date, currency: cur, amountMinor: m, baseMinor: b, entry: en.id });
+  return en;
+}
+
 /* ---------- المصاريف التشغيلية ---------- */
 
 /** مصروف مدفوع نقداً، أو على الحساب لمورد أو جهة (يصبح ديناً عليها). */
@@ -632,10 +672,12 @@ function findDoc(book, type, id) {
 function pickReturn(doc, lines) {
   if (!Array.isArray(lines) || !lines.length) fail('لا أصناف للإرجاع');
   return lines.map((l) => {
-    const o = doc.lines.find((x) => x.item === l.item);
+    const candidates = doc.lines.filter((x) => x.item === l.item && (!l.warehouse || (x.warehouse || 'main') === l.warehouse));
+    const o = candidates.find((x) => x.qty > x.retQty) || candidates[0];
     if (!o) fail('الصنف ' + l.item + ' ليس في الفاتورة الأصلية');
     if (!Number.isInteger(l.qty) || l.qty <= 0) fail('كمية الإرجاع يجب أن تكون عدداً صحيحاً أكبر من صفر');
     const left = o.qty - o.retQty;
+    if (left <= 0) fail(`المتبقي للإرجاع للصنف ${l.item} يساوي صفراً`);
     if (l.qty > left) fail(`الكمية المرتجعة أكبر من المتبقي للصنف ${l.item} (${left})`);
     const last = l.qty === left;
     return {
@@ -681,7 +723,8 @@ function saleReturn(ctx, r) {
   const key = 'AR:' + doc.party;
   const bal = balance(ledger, key, cur);
   if (arMinor > bal) fail(`المرتجع أكبر من رصيد العميل المستحق (${fromMinor(bal, cur)} ${cur})`);
-  const rmT = rateFor(rates, cur, r.date);
+  // سعر يوم المرتجع لازم فقط إن كان هناك استرداد نقدي يُحوَّل. المرتجع بلا نقد لا يحتاج سعراً جديداً.
+  const rmT = refund > 0 ? rateFor(rates, cur, r.date) : doc.rate;
   const bb = baseBalance(ledger, key, cur);
   const Rtot = fig.final ? doc.totalBase - doc.retBase : Math.round((doc.totalBase * fig.value) / doc.netMinor);
   const Rar = arMinor === 0 ? 0 : (arMinor === bal ? bb : Math.round((bb * arMinor) / bal));
@@ -689,7 +732,8 @@ function saleReturn(ctx, r) {
   const b = refund === 0 ? 0 : toBase(refund, cur, rmT);
   const cost = picks.reduce((s, p) => s + p.cost, 0);
   const work = clone(stock);
-  picks.forEach((p) => receive(work, p.item, p.qty, p.cost));
+  const whWork = ctx.warehouseStocks ? clone(ctx.warehouseStocks) : null;
+  picks.forEach((p) => { receive(work, p.item, p.qty, p.cost); if (whWork) receive(whWork[p.o.warehouse || 'main'], p.item, p.qty, p.cost); });
 
   const jl = [line('sales_returns', 'dr', cur, fig.value, Rtot, doc.rate)];
   if (arMinor > 0) jl.push(line('ar:' + doc.party, 'cr', cur, arMinor, Rar, doc.rate));
@@ -704,12 +748,13 @@ function saleReturn(ctx, r) {
       [line('inventory', 'dr', BASE, cost, cost, R1), line('cogs', 'cr', BASE, cost, cost, R1)]);
   }
   swapState(stock, work);
+  if (whWork) swapState(ctx.warehouseStocks, whWork);
   if (arMinor > 0) ledger.moves.push({ key, party: doc.party, currency: cur, amount: -arMinor, base: -Rar, date: r.date, ref });
   applyReturnToDoc(doc, picks, fig, Rtot);
   const out = {
     type: 'sale_return', id: r.id, origin: doc.id, date: r.date, party: doc.party, currency: cur, rate: rmT,
     valueMinor: fig.value, refundMinor: refund, arMinor, revenueBase: Rtot, cogsBase: cost, entry: e.id,
-    lines: picks.map((p) => ({ item: p.item, qty: p.qty, costBase: p.cost })),
+    lines: picks.map((p) => ({ item: p.item, qty: p.qty, warehouse: p.o.warehouse || 'main', costBase: p.cost })),
   };
   book.docs.push(out);
   return out;
@@ -731,19 +776,24 @@ function purchaseReturn(ctx, r) {
   const key = 'AP:' + doc.party;
   const bal = balance(ledger, key, cur);
   if (apMinor > bal) fail(`المرتجع أكبر من دين المورد المستحق (${fromMinor(bal, cur)} ${cur})`);
-  const rmT = rateFor(rates, cur, r.date);
+  const rmT = refund > 0 ? rateFor(rates, cur, r.date) : doc.rate;
   const bb = baseBalance(ledger, key, cur);
   const Rap = apMinor === 0 ? 0 : (apMinor === bal ? bb : Math.round((bb * apMinor) / bal));
   const b = refund === 0 ? 0 : toBase(refund, cur, rmT);
   const V = picks.reduce((s, p) => s + p.cost, 0);
   const work = clone(stock);
+  const whWork = ctx.warehouseStocks ? clone(ctx.warehouseStocks) : null;
   picks.forEach((p) => {
     const st = work[p.item];
     if (!st || st.qty < p.qty || st.value < p.cost) {
       fail(`المخزون الحالي لا يكفي لإرجاع ${p.item} بتكلفته الأصلية (بيعت كمية منه)`);
     }
-    st.qty -= p.qty;
-    st.value -= p.cost;
+    if (whWork) {
+      const wh = p.o.warehouse || doc.warehouse || 'main', ws = whWork[wh] && whWork[wh][p.item];
+      if (!ws || ws.qty < p.qty || ws.value < p.cost) fail(`مخزون المستودع ${wh} لا يكفي لإرجاع ${p.item}`);
+      ws.qty -= p.qty; ws.value -= p.cost;
+    }
+    st.qty -= p.qty; st.value -= p.cost;
   });
   const R1 = { rate: 1, date: r.date, source: 'base' };
   const jl = [];
@@ -755,12 +805,13 @@ function purchaseReturn(ctx, r) {
   jl.push(line('inventory', 'cr', BASE, V, V, R1));
   const e = commit(book, { ref, date: r.date, memo: 'مرتجع مشتريات ' + r.id + ' من ' + doc.id, by: r.by || '' }, jl);
   swapState(stock, work);
+  if (whWork) swapState(ctx.warehouseStocks, whWork);
   if (apMinor > 0) ledger.moves.push({ key, party: doc.party, currency: cur, amount: -apMinor, base: -Rap, date: r.date, ref });
   applyReturnToDoc(doc, picks, fig, V);
   const out = {
     type: 'purchase_return', id: r.id, origin: doc.id, date: r.date, party: doc.party, currency: cur, rate: rmT,
     valueMinor: fig.value, refundMinor: refund, apMinor, costBase: V, entry: e.id,
-    lines: picks.map((p) => ({ item: p.item, qty: p.qty, costBase: p.cost })),
+    lines: picks.map((p) => ({ item: p.item, qty: p.qty, warehouse: p.o.warehouse || 'main', costBase: p.cost })),
   };
   book.docs.push(out);
   return out;
@@ -929,6 +980,6 @@ module.exports = {
   balance, baseBalance, settle, statement,
   createContract, activateContract, settleContract,
   contribute, postSettlement, payPartner,
-  cashBal, injectCapital, expense, countCash, closePeriod,
+  cashBal, injectCapital, withdrawOwnerCash, expense, countCash, closePeriod,
   _clone: clone,
 };

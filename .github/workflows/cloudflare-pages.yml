@@ -1,0 +1,37 @@
+name: Deploy Cloudflare Pages
+
+on:
+  workflow_dispatch:
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build and test
+        run: |
+          python3 app/build.py
+          for f in app/tests/*.test.js; do node "$f" || exit 1; done
+          node core/tests/erp-core.test.js
+          node core/tests/warehouse.test.js
+          node core/tests/scenarios.test.js
+          node server/tests/server.test.js
+          node server/tests/backup.test.js
+          node server/tests/receipts-backup.test.js
+          sh scripts/build-dist.sh
+
+      - name: Deploy to Cloudflare Pages
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: pages deploy dist --project-name=albait-erp-v5

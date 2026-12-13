@@ -14,3 +14,9 @@ Thumbs.db
 *.log
 # لقطات الاختبار المؤقتة
 e2e/_shots/
+.env
+.env.*
+!.env.example
+.dev.vars
+*.bak
+*.backup

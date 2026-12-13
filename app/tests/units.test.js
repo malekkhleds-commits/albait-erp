@@ -13,6 +13,20 @@ t('default settings define شدة and كرتون with no count yet, and حبة i
   assert.strictEqual(h.run("unitFactor('A','كرتون')"), 0, 'not set = refused');
 });
 
+
+t('dozen is always 12 and shadda/carton require item-specific factors', () => {
+  const h = fresh();
+  assert.strictEqual(h.run("unitFactor('A','درزن')"), 12);
+  h.run("addUnit({ n: { value: 'درزن' }, v: { value: '10' } })");
+  assert.strictEqual(h.run("unitFactor('A','درزن')"), 12, 'dozen cannot be redefined');
+  assert.strictEqual(h.run("unitFactor('A','شدة')"), 0);
+  h.run("setUnit({ n: { value: 'شدة' }, v: { value: '8' } })");
+  assert.strictEqual(h.run("unitFactor('A','شدة')"), 0, 'global shadda factor is not used');
+  h.run("ST.items.A.packs={شدة:7,كرتون:18}");
+  assert.strictEqual(h.run("unitFactor('A','شدة')"), 7);
+  assert.strictEqual(h.run("unitFactor('A','كرتون')"), 18);
+});
+
 t('owner adds a new unit (علبة = 6) and it is available everywhere', () => {
   const h = fresh();
   h.run("addUnit({ n: { value: 'علبة' }, v: { value: '6' } })");
@@ -26,6 +40,8 @@ t('item override wins over the global unit count', () => {
   h.run("setUnit({ n: { value: 'شدة' }, v: { value: '4' } })");
   h.run("ST.items.A.packs = { شدة: 8 }");
   assert.strictEqual(h.run("unitFactor('A','شدة')"), 8);
+  assert.strictEqual(h.run("unitFactor('B','شدة')"), 0, 'each item must have its own shadda factor');
+  h.run("ST.items.B.packs={شدة:4}");
   assert.strictEqual(h.run("unitFactor('B','شدة')"), 4);
 });
 

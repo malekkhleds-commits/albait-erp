@@ -12,7 +12,7 @@ with sync_playwright() as p:
     pg.evaluate("ST.me='u1'; save();"); pg.reload()
     pg.evaluate("go('reports')"); pg.wait_for_timeout(150)
     check('reports page has the view selector', pg.query_selector('select[onchange*="REP.view"]') is not None)
-    LABELS = "Array.from(document.querySelectorAll('#main th, #main small, #main h2, #main h3')).map(function(e){return e.innerText}).join(' | ')"
+    LABELS = "Array.from(document.querySelectorAll('#main th, #main small, #main h2, #main h3, #main label')).map(function(e){return e.innerText}).join(' | ')"
     check('default view is YER', pg.evaluate("rU()") == 'يمني' and 'تقريبي' not in pg.evaluate(LABELS), pg.evaluate(LABELS)[:80])
     pg.select_option('select[onchange*="REP.view"]', 'SAR'); pg.wait_for_timeout(150)
     check('switching to SAR relabels the figures as approximate', pg.evaluate("rU()") == 'سعودي (تقريبي)' and 'تقريبي' in pg.evaluate(LABELS), pg.evaluate(LABELS)[:80])

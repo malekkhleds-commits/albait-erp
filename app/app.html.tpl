@@ -25,6 +25,18 @@ nav button svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;st
 nav button:hover{background:var(--soft)}
 nav button.p,nav button.p:hover{background:var(--soft);color:var(--acc);font-weight:700;border:0}
 .sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+/* مركز الإعدادات: روابط للشاشات المتخصصة دون تغيير منطقها أو صلاحياتها */
+.settings-hub h3{margin:16px 0 8px;color:var(--mut);font-size:13px}
+.settings-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.settings-link{display:flex;align-items:center;gap:12px;width:100%;min-width:0;text-align:start;padding:13px;border:1px solid var(--bd);border-radius:14px;background:var(--solid)}
+.settings-link:hover{border-color:var(--acc2);background:var(--soft)}
+.settings-link-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--soft);color:var(--acc);font-size:20px}
+.settings-link-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+.settings-link-copy b{font-size:14px;color:var(--tx)}
+.settings-link-copy small{font-size:12px;color:var(--mut);font-weight:400}
+.settings-link-arrow{color:var(--mut);font-size:18px}
+@media(max-width:700px){.settings-links{grid-template-columns:1fr}}
+
 .tipcard{background:var(--soft);border-radius:16px;padding:12px;font-size:13px;color:var(--tx)}
 .tipcard button{margin-top:8px;width:100%}
 .usercard{display:flex;align-items:center;gap:10px;background:var(--solid);border:1px solid var(--bd);border-radius:16px;padding:10px}
@@ -227,6 +239,45 @@ body.pv-lbl .pv-paper{max-width:none}
   #main,.col,main,.card{min-width:0;max-width:100%}
 }
 
+
+
+/* Navigation refresh: grouped, quiet and responsive; view logic remains untouched. */
+nav{gap:7px;padding:2px 0}
+.nav-single{display:block}
+.nav-group{position:relative;border-radius:13px}
+.nav-group>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:42px;padding:9px 12px;border-radius:12px;color:var(--tx);cursor:pointer;user-select:none;font-weight:600}
+.nav-group>summary::-webkit-details-marker{display:none}
+.nav-group>summary svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-group>summary i{margin-inline-start:auto;width:7px;height:7px;border-inline-end:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .16s ease;opacity:.6}
+.nav-group[open]>summary i{transform:rotate(225deg)}
+.nav-group>summary:hover,.nav-group>summary.is-active{background:var(--soft);color:var(--acc)}
+.nav-sub{display:grid;gap:3px;margin:3px 8px 5px 14px;padding-inline-start:12px;border-inline-start:1px solid var(--bd)}
+nav .nav-link{min-height:38px;padding:8px 10px;border-radius:10px;font-size:13.5px;color:var(--mut)}
+nav .nav-link svg{width:17px;height:17px}
+nav .nav-link:hover{background:var(--soft);color:var(--tx)}
+nav .nav-link.p,nav .nav-link.p:hover{background:var(--acc);color:#fff;font-weight:700;box-shadow:0 3px 8px rgba(29,78,216,.16)}
+.nav-single .nav-link{min-height:42px;font-weight:600;color:var(--tx)}
+@media(max-width:900px){
+  aside.side{align-items:center;gap:10px}
+  nav{align-items:center;gap:5px;overflow:visible}
+  .nav-group{flex:none}
+  .nav-group>summary{white-space:nowrap;min-height:40px;padding:8px 10px;border:1px solid var(--bd);background:var(--solid);font-size:13px}
+  .nav-group>summary.is-active{border-color:var(--acc2);background:var(--soft)}
+  .nav-group>summary i{width:6px;height:6px}
+  .nav-sub{position:absolute;top:calc(100% + 7px);inset-inline-start:0;z-index:50;min-width:205px;margin:0;padding:7px;border:1px solid var(--bd);border-radius:13px;background:var(--solid);box-shadow:var(--sh)}
+  nav .nav-link{width:100%;white-space:nowrap}
+  .nav-single .nav-link{white-space:nowrap;border:1px solid var(--bd);background:var(--solid);min-height:40px;padding:8px 10px;font-size:13px}
+}
+@media(max-width:600px){
+  aside.side{display:block;padding:8px 10px}
+  .brand{margin-bottom:7px}
+  .brand svg{width:34px;height:34px}
+  .brand b{font-size:17px}
+  nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:visible;padding:2px 1px 6px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  .nav-group>summary{min-height:38px;font-size:12.5px}
+  .nav-single .nav-link{min-height:38px;font-size:12.5px}
+}
 
 </style>
 </head>

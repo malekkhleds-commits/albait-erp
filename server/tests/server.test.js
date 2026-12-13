@@ -224,6 +224,75 @@ async function main() {
     assert.throws(() => D.prepare("INSERT INTO journal_lines (entry_id, idx, account, side, currency, amount_minor, base_minor, rate, rate_date, rate_source) VALUES ('JE000001', 99, 'x', 'dr', 'YER', 0, 0, 1, '2026-12-01', 'base')").run());
   });
 
+  // ---- منع تكرار العملية عند إعادة الإرسال ----
+  await check('a retried operation with the same client id is replayed, never executed twice', async () => {
+    const before = (await api(base, 'GET', '/api/state', { cookie: OWNER })).json.docs.filter((d) => d.type === 'purchase').length;
+    const body = { party: 'مورد-إعادة', date: '2026-12-30', currency: 'YER', lines: [{ item: 'A', qty: 2, unitPrice: '10' }], paid: '0', clientOpId: 'retry-op-000001' };
+    const first = await api(base, 'POST', '/api/op/purchase', { cookie: OWNER, body });
+    assert.strictEqual(first.status, 200, JSON.stringify(first.json));
+    const again = await api(base, 'POST', '/api/op/purchase', { cookie: OWNER, body });
+    assert.strictEqual(again.status, 200);
+    assert.strictEqual(again.json.replayed, true);
+    assert.strictEqual(again.json.result.id, first.json.result.id);
+    const after = (await api(base, 'GET', '/api/state', { cookie: OWNER })).json.docs.filter((d) => d.type === 'purchase').length;
+    assert.strictEqual(after, before + 1, 'الشراء نُفِّذ مرتين');
+  });
+  await check('a client id reused for a different operation is refused', async () => {
+    const r = await api(base, 'POST', '/api/op/expense', { cookie: OWNER, body: { id: 'x', date: '2026-12-30', category: 'نقل', amount: '5', currency: 'YER', paidNow: true, clientOpId: 'retry-op-000001' } });
+    assert.strictEqual(r.status, 409);
+  });
+  await check('a client id that is malformed is refused', async () => {
+    const r = await api(base, 'POST', '/api/op/purchase', { cookie: OWNER, body: { party: 'x', date: '2026-12-30', currency: 'YER', lines: [{ item: 'A', qty: 1, unitPrice: '1' }], clientOpId: 'bad id!' } });
+    assert.strictEqual(r.status, 422);
+  });
+
+  // ---- التواريخ يتحقق منها الخادم ----
+  await check('impossible or malformed dates are refused on the server', async () => {
+    for (const d of ['2026-02-30', '2026/12/30', '30-12-2026', 'yesterday']) {
+      const r = await api(base, 'POST', '/api/op/expense', { cookie: OWNER, body: { id: 'd', date: d, category: 'نقل', amount: '5', currency: 'YER', paidNow: true } });
+      assert.strictEqual(r.status, 422, 'قُبل التاريخ ' + d);
+    }
+  });
+
+  // ---- التكلفة والأرباح للمالك فقط (قرار معتمد)، ولا تكفي صلاحية التقارير لكشفها ----
+  await check('a user without the owner role never receives cost, profit or the trial balance', async () => {
+    let r = await api(base, 'POST', '/api/roles', { cookie: OWNER, body: { role: 'manager', perm: 'reports', on: false } });
+    assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+    const hidden = (await api(base, 'GET', '/api/state', { cookie: MGR })).json;
+    assert.strictEqual(hidden.costHidden, true);
+    assert.strictEqual(hidden.trial, null);
+    for (const k of Object.keys(hidden.stock)) assert.deepStrictEqual(Object.keys(hidden.stock[k]), ['qty']);
+    assert.ok(!hidden.docs.some((d) => 'costBase' in d || 'cogsBase' in d || 'grossProfitBase' in d));
+    assert.ok(!hidden.docs.some((d) => (d.lines || []).some((l) => 'costBase' in l)));
+    assert.ok(!hidden.entries.some((e) => e.lines.some((l) => l.account === 'inventory' || l.account === 'cogs')));
+    assert.ok(!hidden.contracts.some((c) => 'profitPct' in c));
+    // الأرصدة النقدية والذمم تبقى ظاهرة لأنها لا تكشف تكلفة
+    assert.ok(hidden.entries.some((e) => e.lines.some((l) => l.account.startsWith('cash.'))));
+    // المالك يرى كل شيء دائماً
+    const full = (await api(base, 'GET', '/api/state', { cookie: OWNER })).json;
+    assert.strictEqual(full.costHidden, undefined);
+    assert.ok(full.trial && full.trial.balanced);
+    r = await api(base, 'POST', '/api/roles', { cookie: OWNER, body: { role: 'manager', perm: 'reports', on: true } });
+    assert.strictEqual(r.status, 200);
+    // حتى مع صلاحية التقارير يبقى المدير بلا تكاليف: الملكية وحدها تكشفها
+    const restored = (await api(base, 'GET', '/api/state', { cookie: MGR })).json;
+    assert.strictEqual(restored.costHidden, true);
+    assert.strictEqual(restored.trial, null);
+  });
+
+  // ---- تحويل الصندوق إلى المالك وذمم الطرف على الخادم ----
+  await check('owner cash withdrawal is owner-only and cannot exceed the cash balance', async () => {
+    let r = await api(base, 'POST', '/api/op/withdraw.owner', { cookie: ACC, body: { date: '2026-12-30', amount: '1', currency: 'YER' } });
+    assert.strictEqual(r.status, 403);
+    r = await api(base, 'POST', '/api/op/withdraw.owner', { cookie: OWNER, body: { date: '2026-12-30', amount: '999999999', currency: 'YER' } });
+    assert.strictEqual(r.status, 422);
+    assert.match(r.json.error, /الصندوق لا يكفي/);
+  });
+  await check('debt adjustment rejects an unknown adjustment type', async () => {
+    const r = await api(base, 'POST', '/api/op/debt.adjust', { cookie: OWNER, body: { kind: 'AR', party: 'م', type: 'نوع-غير-موجود', date: '2026-12-30', currency: 'YER', amount: '5' } });
+    assert.strictEqual(r.status, 422);
+  });
+
   // ---- الخروج والإقفال بعد التوقف ----
   await check('account locks after five wrong passwords, even for the right password', async () => {
     const users = (await api(base, 'GET', '/api/users', { cookie: OWNER })).json.users;

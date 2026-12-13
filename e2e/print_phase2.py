@@ -36,7 +36,7 @@ with sync_playwright() as p:
     # 1) settings: owner edits shop info through the real form
     pg.evaluate("go('settings')")
     check('settings shows shop form', pg.query_selector('input[name=n]') is not None)
-    pg.fill('input[name=n]', 'محل تجريبي للطباعة')
+    pg.fill('form[onsubmit*="saveShop"] input[name=n]', 'محل تجريبي للطباعة')
     pg.fill('input[name=a]', 'صنعاء - شارع الزبيري')
     pg.fill('input[name=p]', '777000000')
     pg.click('text=حفظ بيانات المحل')

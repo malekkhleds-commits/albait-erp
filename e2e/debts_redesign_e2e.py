@@ -20,11 +20,12 @@ with sync_playwright() as p:
     main = pg.locator('main')
     cash_sar = lambda: pg.evaluate("ERP.trialBalance(ST.book).accounts['cash.SAR']||0")
     bal = lambda k: pg.evaluate(f"ERP.balance(ST.ledger,{json.dumps(k)},'SAR')")
+    balY = lambda k: pg.evaluate(f"ERP.balance(ST.ledger,{json.dumps(k)},'YER')")
 
     pg.locator('nav button', has_text='الذمم').click()
     expect(main).to_contain_text('إجمالي المستحق لنا')
     expect(main).to_contain_text('إجمالي المستحق علينا')
-    expect(main).to_contain_text('30.00')
+    expect(main).to_contain_text('12,300')
     expect(main).to_contain_text('14.50')
     ok('totals shown separately: receivable 30.00 and payable 14.50 SAR')
 
@@ -70,7 +71,7 @@ with sync_playwright() as p:
     settle.locator('input[name=d]').fill('2026-12-01'); settle.locator('input[name=a]').fill('10')
     settle.locator('button:has-text("تسجيل التسديد")').click()
     expect(pg.locator('#toast')).to_contain_text('تم تسجيل التسديد')
-    assert bal('AR:زبون تجريبي') == 2000
+    assert balY('AR:زبون تجريبي') == 12290
     expect(main).to_contain_text('مسددة جزئياً')
     expect(main).to_contain_text('SET-0001')
     ok('partial settlement: balance 20.00, status partially settled, voucher SET-0001 in log')
@@ -79,10 +80,10 @@ with sync_playwright() as p:
     settle = main.locator('form:has(button:has-text("تسجيل التسديد"))')
     settle.locator('input[name=d]').fill('2026-12-01')
     settle.locator('button:has-text("تسديد كلي")').click()
-    assert pg.locator('#dsAmt').input_value() == '20.00'
+    assert pg.locator('#dsAmt').input_value().replace(',', '') == '12290'
     settle.locator('button:has-text("تسجيل التسديد")').click()
     expect(pg.locator('#toast')).to_contain_text('تم تسجيل التسديد')
-    assert bal('AR:زبون تجريبي') == 0
+    assert balY('AR:زبون تجريبي') == 0
     expect(main).to_contain_text('مسددة بالكامل')
     ok('full settlement button clears the balance; status fully settled')
 

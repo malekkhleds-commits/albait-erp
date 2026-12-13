@@ -1,0 +1,61 @@
+name: Deploy GitHub Pages
+
+# النشر اليدوي فقط. لا يُنشر أي شيء تلقائياً عند الدفع، والنشر يتطلب تشغيلاً صريحاً من تبويب Actions.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build-and-deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build from source
+        run: |
+          python3 app/build.py
+          sh scripts/build-dist.sh
+
+      - name: Run application and accounting tests
+        run: |
+          for f in app/tests/*.test.js; do node "$f" || exit 1; done
+          node core/tests/erp-core.test.js
+          node core/tests/warehouse.test.js
+          node core/tests/scenarios.test.js
+          node server/tests/server.test.js
+          node server/tests/backup.test.js
+          node server/tests/receipts-backup.test.js
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

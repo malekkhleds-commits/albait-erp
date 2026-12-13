@@ -32,6 +32,14 @@ const TABLES = [
   ['audit_log', ['seq', 'at', 'uid', 'user_name', 'action', 'ref', 'status', 'detail']],
 ];
 
+// جداول اختيارية: تُصدَّر إن وُجدت، والنسخ القديمة التي لا تحويها تُستعاد بقائمة فارغة.
+// إيصالات العمليات تمنع تكرار العملية بعد الاستعادة، لذا تُحفظ مع النسخة.
+const OPTIONAL_TABLES = [
+  ['op_receipts', ['client_op_id', 'uid', 'op', 'result', 'at']],
+];
+const ALL_TABLES = TABLES.concat(OPTIONAL_TABLES);
+const OPTIONAL_NAMES = OPTIONAL_TABLES.map((t) => t[0]);
+
 function httpErr(status, msg) { const e = new Error(msg); e.status = status; return e; }
 function bad(msg) { return httpErr(422, msg); }
 function stamp(ms) { return new Date(ms).toISOString().replace(/[:.]/g, '-'); }
@@ -41,7 +49,7 @@ function checksumOf(tables) { return crypto.createHash('sha256').update(JSON.str
 function exportBackup(D, { now }) {
   const tables = {};
   const counts = {};
-  for (const [t, cols] of TABLES) {
+  for (const [t, cols] of ALL_TABLES) {
     const sql = t === 'meta'
       ? "SELECT k, v FROM meta WHERE k <> 'secret' ORDER BY rowid"
       : `SELECT ${cols.join(', ')} FROM ${t} ORDER BY rowid`;
@@ -74,14 +82,16 @@ function parseBackup(obj) {
     throw bad('النسخة لا تحوي جداول أو فهرساً صالحاً');
   }
   const known = TABLES.map((t) => t[0]);
-  const extra = Object.keys(obj.tables).filter((k) => known.indexOf(k) < 0);
+  const allowed = known.concat(OPTIONAL_NAMES);
+  const extra = Object.keys(obj.tables).filter((k) => allowed.indexOf(k) < 0);
   const missing = known.filter((k) => !Object.prototype.hasOwnProperty.call(obj.tables, k));
-  const extraCounts = Object.keys(obj.counts).filter((k) => known.indexOf(k) < 0);
+  const extraCounts = Object.keys(obj.counts).filter((k) => allowed.indexOf(k) < 0);
   const missingCounts = known.filter((k) => !Object.prototype.hasOwnProperty.call(obj.counts, k));
   if (extra.length) throw bad('النسخة تحوي جداول غير معروفة: ' + extra.join(', '));
   if (missing.length) throw bad('جداول ناقصة في النسخة: ' + missing.join(', '));
   if (extraCounts.length || missingCounts.length) throw bad('فهرس أعداد الجداول غير مكتمل أو يحتوي حقولاً غير معروفة');
-  for (const [t, cols] of TABLES) {
+  for (const [t, cols] of ALL_TABLES) {
+    if (OPTIONAL_NAMES.indexOf(t) >= 0 && !Object.prototype.hasOwnProperty.call(obj.tables, t)) continue;
     if (!Array.isArray(obj.tables[t])) throw bad('جدول غير صالح في النسخة: ' + t);
     if (obj.counts[t] !== obj.tables[t].length) throw bad('عدد سجلات الجدول لا يطابق الفهرس: ' + t);
     for (const row of obj.tables[t]) {
@@ -97,9 +107,9 @@ function parseBackup(obj) {
 }
 
 function insertAll(D, parsed) {
-  for (const [t, cols] of TABLES) {
+  for (const [t, cols] of ALL_TABLES) {
     const ins = D.prepare(`INSERT INTO ${t} (${cols.join(', ')}) VALUES (${cols.map(() => '?').join(', ')})`);
-    for (const row of parsed.tables[t]) {
+    for (const row of (parsed.tables[t] || [])) {
       if (!row || typeof row !== 'object' || Array.isArray(row)) throw bad('سجل غير صالح في ' + t);
       const extra = Object.keys(row).filter((k) => cols.indexOf(k) < 0);
       if (extra.length) throw bad('حقول غير معروفة في ' + t + ': ' + extra.join(', '));

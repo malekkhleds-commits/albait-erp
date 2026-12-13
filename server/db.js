@@ -7,7 +7,7 @@ process.emitWarning = function (w, ...rest) {
 };
 const { DatabaseSync } = require('node:sqlite');
 
-const APPEND_ONLY = ['journal_entries', 'journal_lines', 'ledger_moves', 'refs', 'audit_log', 'rates', 'closures'];
+const APPEND_ONLY = ['journal_entries', 'journal_lines', 'ledger_moves', 'refs', 'audit_log', 'rates', 'closures', 'op_receipts'];
 const NO_DELETE = ['documents', 'items', 'contracts'];
 
 const SCHEMA = `
@@ -83,6 +83,14 @@ CREATE TABLE IF NOT EXISTS contracts (id TEXT PRIMARY KEY, data TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS exp_cats (name TEXT PRIMARY KEY CHECK (length(name) > 0));
 CREATE TABLE IF NOT EXISTS closures (
   id TEXT PRIMARY KEY, through_date TEXT NOT NULL, from_date TEXT, by_user TEXT
+);
+-- إيصالات العمليات: تمنع تنفيذ العملية نفسها مرتين عند إعادة الإرسال بعد انقطاع الاتصال
+CREATE TABLE IF NOT EXISTS op_receipts (
+  client_op_id TEXT PRIMARY KEY,
+  uid TEXT,
+  op TEXT NOT NULL,
+  result TEXT NOT NULL,
+  at TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS audit_log (
   seq INTEGER PRIMARY KEY AUTOINCREMENT,

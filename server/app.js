@@ -45,6 +45,47 @@ function readJson(req, max = MAX_BODY) {
 }
 function httpErr(status, msg) { const e = new Error(msg); e.status = status; return e; }
 
+const COST_KEYS = new Set(['costBase', 'cogsBase', 'grossProfitBase', 'retCost', 'profitBase', 'lossBase', 'partnerProfitBase', 'partnerLossBase']);
+const COST_ACCOUNTS = new Set(['inventory', 'cogs', 'profit_allocation', 'stocktake_loss']);
+
+/** صيغة YYYY-MM-DD لتاريخ حقيقي (يرفض 2026-02-30 وما شابه). */
+function validIsoDate(s) {
+  if (typeof s !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const d = new Date(s + 'T00:00:00Z');
+  return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === s;
+}
+
+/** التكلفة والأرباح تُقرأ بصلاحية التقارير (والمالك دائماً)، وهي الصلاحية نفسها التي تُظهرها الواجهة. */
+function canSeeCostOnServer(db, user) {
+  // الأرباح والتكاليف للمالك فقط (قرار معتمد). لا تكفي صلاحية reports لكشفها.
+  return user.role === 'owner';
+}
+
+function stripCostFields(obj) {
+  const out = {};
+  for (const k of Object.keys(obj)) {
+    if (COST_KEYS.has(k)) continue;
+    const v = obj[k];
+    out[k] = Array.isArray(v) ? v.map((x) => (x && typeof x === 'object' ? stripCostFields(x) : x)) : v;
+  }
+  return out;
+}
+
+/** عرض بلا تكلفة: كميات المخزون بلا قيمة، وسطور المخزون وتكلفة البضاعة محذوفة من القيود، وبلا شروط الشراكة. */
+function costFreeView(full) {
+  const stock = {};
+  for (const k of Object.keys(full.stock)) stock[k] = { qty: full.stock[k].qty };
+  const entries = full.entries
+    .map((e) => ({ ...e, lines: e.lines.filter((l) => !COST_ACCOUNTS.has(l.account)) }))
+    .filter((e) => e.lines.length > 0);
+  const docs = full.docs.map(stripCostFields);
+  const contracts = full.contracts.map((c) => {
+    const { profitPct, partnerLossPct, ...rest } = c;
+    return rest;
+  });
+  return { stock, entries, docs, contracts };
+}
+
 function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters = 600000 }) {
   // المقبض الحالي للقاعدة. يتغير بعد الاستعادة فقط، وكل الوصول يمر عبر D.
   const state = { cur: initialDb };
@@ -119,12 +160,15 @@ function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters
 
       if (m === 'GET' && p === '/api/state') {
         const S = loadState(D);
-        return send(res, 200, {
+        const full = {
           closedThrough: S.book.closedThrough, closures: S.book.closures,
           rates: S.rates, items: Object.values(S.items), stock: S.stock, contracts: S.contracts,
           expCats: S.expCats, docs: S.book.docs, entries: S.book.entries,
           trial: ERP.trialBalance(S.book),
-        });
+        };
+        // التكلفة والأرباح تُفرض هنا على الخادم. إخفاء الزر في الواجهة لا يحمي شيئاً.
+        if (canSeeCostOnServer(D, user)) return send(res, 200, full);
+        return send(res, 200, { ...full, ...costFreeView(full), trial: null, costHidden: true });
       }
 
       if (m === 'GET' && p === '/api/audit') {
@@ -153,16 +197,39 @@ function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters
           audit(name, '', 'مرفوضة: لا صلاحية', user);
           return send(res, 403, { error: 'لا تملك صلاحية هذه العملية' });
         }
+        for (const key of ['date', 'through']) {
+          if (body[key] !== undefined && body[key] !== '' && !validIsoDate(body[key])) {
+            audit(name, '', 'مرفوضة: تاريخ غير صالح', user);
+            return send(res, 422, { error: 'التاريخ يجب أن يكون بالصيغة YYYY-MM-DD وأن يكون تاريخاً صحيحاً' });
+          }
+        }
+        const clientOpId = body.clientOpId;
+        if (clientOpId !== undefined && (typeof clientOpId !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(clientOpId))) {
+          return send(res, 422, { error: 'معرّف العملية من الواجهة غير صالح' });
+        }
         try {
-          const result = writeTx(() => {
+          const outcome = writeTx(() => {
+            if (clientOpId) {
+              const prev = D.prepare('SELECT uid, op, result FROM op_receipts WHERE client_op_id = ?').get(clientOpId);
+              if (prev) {
+                if (prev.uid !== user.id || prev.op !== name) throw httpErr(409, 'معرّف العملية مستخدم لعملية أخرى');
+                // إعادة إرسال بعد انقطاع: تُعاد النتيجة الأصلية ولا تُنفَّذ العملية من جديد
+                audit(name, '', 'معادة: لم تُكرَّر', user, 'إعادة إرسال للعملية ' + clientOpId);
+                return { replayed: true, result: JSON.parse(prev.result) };
+              }
+            }
             const S0 = loadState(D);
             const S1 = loadState(D);
             const r = op.fn(S1, body, user);
             persist(D, S0, S1);
             audit(name, r && (r.id || r.entry || r.code || r.name) || '', 'معتمدة', user, '');
-            return r;
+            if (clientOpId) {
+              D.prepare('INSERT INTO op_receipts (client_op_id, uid, op, result, at) VALUES (?,?,?,?,?)')
+                .run(clientOpId, user.id, name, JSON.stringify(r === undefined ? null : r), new Date(now()).toISOString());
+            }
+            return { replayed: false, result: r };
           });
-          return send(res, 200, { ok: true, result });
+          return send(res, 200, { ok: true, replayed: outcome.replayed, result: outcome.result });
         } catch (e) {
           audit(name, '', 'مرفوضة: ' + errMsg(e), user);
           return send(res, errStatus(e), { error: errMsg(e) });

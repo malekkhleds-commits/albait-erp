@@ -77,6 +77,15 @@ const OPS = {
     S.expCats.push(c);
     return { name: c };
   } },
+  'withdraw.owner': { perm: 'owner_injection', fn(S, b, u) {
+    const en = ERP.withdrawOwnerCash(ctx(S), { id: nextId(S, 'OWN', 'owner_withdrawal'), date: b.date, amount: b.amount, currency: b.currency, by: u.name });
+    return { entry: en.id };
+  } },
+  'debt.adjust': { perm: 'settle', fn(S, b, u) {
+    const r = ERP.debtAdjustment(ctx(S), { id: nextId(S, 'DADJ', 'debt_adjustment'), kind: b.kind, party: str(b.party, 'الطرف'), type: b.type,
+      date: b.date, currency: b.currency, amount: b.amount, notes: b.notes || '', by: u.name });
+    return { entry: r.entry.id };
+  } },
   settle: { perm: 'settle', fn(S, b, u) {
     const en = ERP.settle(ctx(S), { kind: b.kind, party: b.party, id: nextSet(S), date: b.date, currency: b.currency,
       amount: b.amount, by: u.name });

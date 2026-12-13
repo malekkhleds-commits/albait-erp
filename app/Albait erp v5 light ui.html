@@ -25,6 +25,18 @@ nav button svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;st
 nav button:hover{background:var(--soft)}
 nav button.p,nav button.p:hover{background:var(--soft);color:var(--acc);font-weight:700;border:0}
 .sidefoot{margin-top:auto;display:flex;flex-direction:column;gap:10px}
+/* مركز الإعدادات: روابط للشاشات المتخصصة دون تغيير منطقها أو صلاحياتها */
+.settings-hub h3{margin:16px 0 8px;color:var(--mut);font-size:13px}
+.settings-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.settings-link{display:flex;align-items:center;gap:12px;width:100%;min-width:0;text-align:start;padding:13px;border:1px solid var(--bd);border-radius:14px;background:var(--solid)}
+.settings-link:hover{border-color:var(--acc2);background:var(--soft)}
+.settings-link-icon{display:grid;place-items:center;width:40px;height:40px;flex:none;border-radius:12px;background:var(--soft);color:var(--acc);font-size:20px}
+.settings-link-copy{display:flex;flex:1;min-width:0;flex-direction:column;gap:2px}
+.settings-link-copy b{font-size:14px;color:var(--tx)}
+.settings-link-copy small{font-size:12px;color:var(--mut);font-weight:400}
+.settings-link-arrow{color:var(--mut);font-size:18px}
+@media(max-width:700px){.settings-links{grid-template-columns:1fr}}
+
 .tipcard{background:var(--soft);border-radius:16px;padding:12px;font-size:13px;color:var(--tx)}
 .tipcard button{margin-top:8px;width:100%}
 .usercard{display:flex;align-items:center;gap:10px;background:var(--solid);border:1px solid var(--bd);border-radius:16px;padding:10px}
@@ -227,6 +239,45 @@ body.pv-lbl .pv-paper{max-width:none}
   #main,.col,main,.card{min-width:0;max-width:100%}
 }
 
+
+
+/* Navigation refresh: grouped, quiet and responsive; view logic remains untouched. */
+nav{gap:7px;padding:2px 0}
+.nav-single{display:block}
+.nav-group{position:relative;border-radius:13px}
+.nav-group>summary{list-style:none;display:flex;align-items:center;gap:10px;min-height:42px;padding:9px 12px;border-radius:12px;color:var(--tx);cursor:pointer;user-select:none;font-weight:600}
+.nav-group>summary::-webkit-details-marker{display:none}
+.nav-group>summary svg{width:19px;height:19px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.nav-group>summary i{margin-inline-start:auto;width:7px;height:7px;border-inline-end:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:rotate(45deg);transition:transform .16s ease;opacity:.6}
+.nav-group[open]>summary i{transform:rotate(225deg)}
+.nav-group>summary:hover,.nav-group>summary.is-active{background:var(--soft);color:var(--acc)}
+.nav-sub{display:grid;gap:3px;margin:3px 8px 5px 14px;padding-inline-start:12px;border-inline-start:1px solid var(--bd)}
+nav .nav-link{min-height:38px;padding:8px 10px;border-radius:10px;font-size:13.5px;color:var(--mut)}
+nav .nav-link svg{width:17px;height:17px}
+nav .nav-link:hover{background:var(--soft);color:var(--tx)}
+nav .nav-link.p,nav .nav-link.p:hover{background:var(--acc);color:#fff;font-weight:700;box-shadow:0 3px 8px rgba(29,78,216,.16)}
+.nav-single .nav-link{min-height:42px;font-weight:600;color:var(--tx)}
+@media(max-width:900px){
+  aside.side{align-items:center;gap:10px}
+  nav{align-items:center;gap:5px;overflow:visible}
+  .nav-group{flex:none}
+  .nav-group>summary{white-space:nowrap;min-height:40px;padding:8px 10px;border:1px solid var(--bd);background:var(--solid);font-size:13px}
+  .nav-group>summary.is-active{border-color:var(--acc2);background:var(--soft)}
+  .nav-group>summary i{width:6px;height:6px}
+  .nav-sub{position:absolute;top:calc(100% + 7px);inset-inline-start:0;z-index:50;min-width:205px;margin:0;padding:7px;border:1px solid var(--bd);border-radius:13px;background:var(--solid);box-shadow:var(--sh)}
+  nav .nav-link{width:100%;white-space:nowrap}
+  .nav-single .nav-link{white-space:nowrap;border:1px solid var(--bd);background:var(--solid);min-height:40px;padding:8px 10px;font-size:13px}
+}
+@media(max-width:600px){
+  aside.side{display:block;padding:8px 10px}
+  .brand{margin-bottom:7px}
+  .brand svg{width:34px;height:34px}
+  .brand b{font-size:17px}
+  nav{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:visible;padding:2px 1px 6px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  .nav-group>summary{min-height:38px;font-size:12.5px}
+  .nav-single .nav-link{min-height:38px;font-size:12.5px}
+}
 
 </style>
 </head>
@@ -512,10 +563,17 @@ function purchase(ctx, inv) {
 
   const work = clone(stock);
   const whWork = ctx.warehouseStocks ? clone(ctx.warehouseStocks) : null;
-  const warehouse = String(inv.warehouse || 'main');
-  if (whWork && !whWork[warehouse]) fail('المستودع المحدد غير موجود');
+  const defaultWarehouse = String(inv.warehouse || 'main');
+  if (whWork && !whWork[defaultWarehouse]) fail('المستودع الافتراضي المحدد غير موجود');
   const costs = allocate(t.totalBase, lines.map((l) => l.net));
-  lines.forEach((l, i) => { receive(work, l.item, l.qty, costs[i]); if (whWork) receive(whWork[warehouse], l.item, l.qty, costs[i]); });
+  const lineWarehouses = lines.map((l) => String(l.warehouse || defaultWarehouse));
+  if (whWork) lineWarehouses.forEach((warehouse) => {
+    if (!whWork[warehouse]) fail('المستودع المحدد غير موجود: ' + warehouse);
+  });
+  lines.forEach((l, i) => {
+    receive(work, l.item, l.qty, costs[i]);
+    if (whWork) receive(whWork[lineWarehouses[i]], l.item, l.qty, costs[i]);
+  });
 
   if (t.paid > 0) needCash(book, cur, t.paid, 'دفع فاتورة الشراء');
   const jl = [line('inventory', 'dr', cur, t.net, t.totalBase, t.rm)];
@@ -534,7 +592,7 @@ function purchase(ctx, inv) {
     rate: t.rm, netMinor: t.net, totalBase: t.totalBase, paidMinor: t.paid,
     paidBase: t.paidBase, restMinor: t.restMinor, restBase: t.restBase, entry: e.id,
     subMinor: t.sub, retSubMinor: 0, retNetMinor: 0, retBase: 0,
-    warehouse, lines: lines.map((l, i) => ({ item: l.item, qty: l.qty, netMinor: l.net, costBase: costs[i], warehouse, retQty: 0, retNet: 0, retCost: 0 })),
+    warehouse: defaultWarehouse, lines: lines.map((l, i) => ({ item: l.item, qty: l.qty, netMinor: l.net, costBase: costs[i], warehouse: lineWarehouses[i], retQty: 0, retNet: 0, retCost: 0 })),
   };
   book.docs.push(doc);
   return doc;
@@ -982,7 +1040,8 @@ function saleReturn(ctx, r) {
   const key = 'AR:' + doc.party;
   const bal = balance(ledger, key, cur);
   if (arMinor > bal) fail(`المرتجع أكبر من رصيد العميل المستحق (${fromMinor(bal, cur)} ${cur})`);
-  const rmT = rateFor(rates, cur, r.date);
+  // سعر يوم المرتجع لازم فقط إن كان هناك استرداد نقدي يُحوَّل. المرتجع بلا نقد لا يحتاج سعراً جديداً.
+  const rmT = refund > 0 ? rateFor(rates, cur, r.date) : doc.rate;
   const bb = baseBalance(ledger, key, cur);
   const Rtot = fig.final ? doc.totalBase - doc.retBase : Math.round((doc.totalBase * fig.value) / doc.netMinor);
   const Rar = arMinor === 0 ? 0 : (arMinor === bal ? bb : Math.round((bb * arMinor) / bal));
@@ -1034,7 +1093,7 @@ function purchaseReturn(ctx, r) {
   const key = 'AP:' + doc.party;
   const bal = balance(ledger, key, cur);
   if (apMinor > bal) fail(`المرتجع أكبر من دين المورد المستحق (${fromMinor(bal, cur)} ${cur})`);
-  const rmT = rateFor(rates, cur, r.date);
+  const rmT = refund > 0 ? rateFor(rates, cur, r.date) : doc.rate;
   const bb = baseBalance(ledger, key, cur);
   const Rap = apMinor === 0 ? 0 : (apMinor === bal ? bb : Math.round((bb * apMinor) / bal));
   const b = refund === 0 ? 0 : toBase(refund, cur, rmT);
@@ -1258,14 +1317,23 @@ var PERMS = [
   ['expense', 'المصاريف التشغيلية'], ['close', 'جرد الصندوق والإقفال'], ['stocktake_approve', 'اعتماد فروقات جرد المخزون (المدير/المالك)'], ['owner_injection', 'تحويلات الصندوق مع المالك (المالك فقط)']
 ];
 var TABS = [
-  ['dashboard', 'لوحة التحكم', null], ['warehouses', 'المستودعات وطلبات التزويد', 'warehouse_request'], ['items', 'الأصناف والأسعار', null], ['excel_import', 'استيراد الأصناف والكميات من Excel', 'master'], ['purchases', 'المشتريات', 'purchase'], ['sales', 'المبيعات', 'sale'],
-  ['cash', 'الصندوق والتحويل', 'exchange'], ['expenses', 'المصاريف', 'expense'], ['close', 'الإقفال والجرد', 'close'], ['debts', 'الذمم', 'settle'], ['partners', 'الشراكات', 'partner_create'],
-  ['reports', 'القيود والتقارير', 'reports'], ['users', 'الصلاحيات والتدقيق', null], ['backup', 'النسخ الاحتياطي', null], ['settings', 'الإعداد', null]
+  ['dashboard', 'لوحة التحكم', null], ['warehouses', 'المستودعات', 'warehouse_request'], ['items', 'الأصناف والمخزون', null], ['excel_import', 'استيراد الأصناف والكميات من Excel', 'master'], ['purchases', 'المشتريات', 'purchase'], ['sales', 'المبيعات', 'sale'],
+  ['cash', 'الصندوق والتحويل', 'exchange'], ['expenses', 'المصاريف', 'expense'], ['close', 'الإقفال والجرد', 'close'], ['debts', 'الذمم والعملاء والموردون', 'settle'], ['partners', 'الشراكات', 'partner_create'],
+  ['reports', 'التقارير والقيود', 'reports'], ['users', 'المستخدمون والصلاحيات والتدقيق', null], ['backup', 'النسخ الاحتياطي والاستعادة', null], ['settings', 'الإعدادات والإدارة', null]
 ];
+/* واجهة التنقل الرئيسية فقط؛ تبقى بقية الشاشات مسجلة في TABS وVIEWS ويمكن فتحها من الإعدادات. */
+var PRIMARY_TABS = ['dashboard', 'sales', 'purchases', 'items', 'warehouses', 'cash', 'expenses', 'debts', 'reports', 'settings'];
 var TAB = 'dashboard';
 var DASH = { f: 'all', q: '' };
 var LOW_STOCK = 5; /* حد المخزون المنخفض لعرض الشارات فقط، ولا يؤثر على أي قيد */
-var NAV_GROUPS = { dashboard: 'الرئيسية', purchases: 'العمليات اليومية', cash: 'الصندوق والمحاسبة', users: 'الإدارة' };
+var NAV_SECTIONS = [
+  { key: 'home', label: 'الرئيسية', icon: 'dashboard', tabs: ['dashboard'] },
+  { key: 'operations', label: 'العمليات', icon: 'sales', tabs: ['sales', 'purchases'] },
+  { key: 'inventory', label: 'المخزون', icon: 'items', tabs: ['items', 'warehouses'] },
+  { key: 'finance', label: 'المالية', icon: 'cash', tabs: ['cash', 'expenses', 'debts'] },
+  { key: 'reports', label: 'التقارير', icon: 'reports', tabs: ['reports'] },
+  { key: 'admin', label: 'الإدارة', icon: 'settings', tabs: ['settings'] }
+];
 var ICONS = {
   dashboard: 'M4 13h6V4H4zM14 20h6V4h-6zM4 20h6v-3H4z', items: 'M3 7l9-4 9 4-9 4zM3 7v10l9 4 9-4V7', purchases: 'M6 6h15l-2 9H8zM6 6L5 3H2M9 20h.01M17 20h.01',
   sales: 'M3 17l6-6 4 4 8-8M15 7h6v6', excel_import: 'M4 4h16v16H4zM4 9h16M4 14h16M9 4v16', backup: 'M12 3v12M7 10l5 5 5-5M4 20h16', cash: 'M3 7h18v10H3zM12 12h.01M7 12h.01M17 12h.01', expenses: 'M12 3v18M17 7H9.5a2.5 2.5 0 0 0 0 5h5a2.5 2.5 0 0 1 0 5H6',
@@ -1315,17 +1383,110 @@ function normalize(d) {
   });
   return d;
 }
-function save() {
-  localStorage.setItem(KEY, JSON.stringify(ST, function (k, v) { return v instanceof Set ? { __set: Array.from(v) } : v; }));
+/* ---------- حماية البيانات المحلية ----------
+   القواعد: لا يُكتب شيء فوق بيانات لم تُقرأ بنجاح، ولا تُستبدل البيانات التالفة بحالة فارغة،
+   ولا يُعتبر الحفظ ناجحاً إلا بعد قراءة النص المكتوب والتحقق منه. */
+var DATA = { blocked: false, reason: '', raw: null, recoveryKey: '', dirty: false, error: '' };
+var DATA_REASON_TEXT = { read: 'تعذّرت قراءة التخزين في المتصفح', corrupt: 'النص المحفوظ تالف ولا يمكن تحليله',
+  invalid: 'النص المحفوظ ليس بيانات هذا النظام', normalize: 'البيانات المحفوظة لا تطابق بنية النظام' };
+function reviveSet(k, v) { return v && v.__set ? new Set(v.__set) : v; }
+/* نسخة غير معدّلة من نص مخزَّن، في مفتاح منفصل، تُكتب مرة واحدة ولا تُحذف تلقائياً. */
+function keepRawCopy(raw, tag) {
+  var key = KEY + '.' + tag + '-' + Date.now();
+  try {
+    if (localStorage.getItem(key) !== null) return '';
+    localStorage.setItem(key, raw);
+    if (localStorage.getItem(key) !== raw) { try { localStorage.removeItem(key); } catch (_) { /* لا شيء أكثر */ } return ''; }
+    return key;
+  } catch (e) { return ''; }
 }
 function load() {
+  var raw;
+  try { raw = localStorage.getItem(KEY); }
+  catch (e) { return blockData('read', null, e); }
+  if (raw === null) { DATA.blocked = false; DATA.dirty = false; return fresh(); } // أول تشغيل فقط: لا توجد بيانات بعد
+  var d;
+  try { d = JSON.parse(raw, reviveSet); }
+  catch (e) { return blockData('corrupt', raw, e); }
+  if (!d || typeof d !== 'object' || d.test !== true) return blockData('invalid', raw, null);
+  var n;
+  try { n = normalize(d); } catch (e) { return blockData('normalize', raw, e); }
+  DATA.blocked = false; DATA.reason = ''; DATA.raw = null; DATA.error = '';
+  return n;
+}
+function blockData(reason, raw, err) {
+  DATA.blocked = true; DATA.reason = reason; DATA.raw = raw; DATA.dirty = false;
+  DATA.error = err ? String(err.message || err) : '';
+  DATA.recoveryKey = raw !== null ? keepRawCopy(raw, 'recovery') : '';
+  return fresh(); // للعرض فقط. save() لن تكتب شيئاً ما دامت البيانات محظورة
+}
+function save() {
+  if (DATA.blocked) { DATA.dirty = true; showDataBanner('blocked'); return false; }
+  var raw;
+  try { raw = JSON.stringify(ST, function (k, v) { return v instanceof Set ? { __set: Array.from(v) } : v; }); }
+  catch (e) { return saveFailed(e, 'serialize'); }
+  var prev = null;
   try {
-    var raw = localStorage.getItem(KEY);
-    if (!raw) return fresh();
-    var d = JSON.parse(raw, function (k, v) { return v && v.__set ? new Set(v.__set) : v; });
-    if (!d.test) return fresh();
-    return normalize(d);
-  } catch (e) { return fresh(); }
+    prev = localStorage.getItem(KEY);
+    localStorage.setItem(KEY, raw);
+    if (localStorage.getItem(KEY) !== raw) throw new Error('فشل التحقق من الكتابة');
+  } catch (e) {
+    try { if (prev !== null) localStorage.setItem(KEY, prev); } catch (_) { /* لا شيء أكثر */ }
+    return saveFailed(e, /quota/i.test(String((e && e.name) || '') + String((e && e.message) || '')) ? 'quota' : 'write');
+  }
+  DATA.dirty = false; DATA.error = ''; hideDataBanner();
+  return true;
+}
+function saveFailed(e, kind) {
+  DATA.dirty = true; DATA.error = String((e && e.message) || kind);
+  showDataBanner(kind);
+  return false;
+}
+/* يعيد الحالة في الذاكرة إلى ما هو مخزَّن فعلاً بعد فشل عملية، فلا يبقى تغيير غير محفوظ يظهر كأنه محفوظ. */
+function revertTo(old) { ST = old; DATA.dirty = false; DATA.error = ''; hideDataBanner(); }
+function showDataBanner(kind) {
+  var b = document.getElementById('dataBanner');
+  if (!b) {
+    b = document.createElement('div'); b.id = 'dataBanner'; b.setAttribute('role', 'alert');
+    b.style.cssText = 'position:fixed;inset:0;z-index:9999;background:rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;padding:16px';
+    document.body.appendChild(b);
+  }
+  var box;
+  if (kind === 'blocked') {
+    var keep = DATA.recoveryKey ? 'النص الأصلي محفوظ في مفتاح الاحتياط: ' + esc(DATA.recoveryKey)
+      : 'تعذّر حفظ نسخة احتياطية داخل المتصفح، لذا نزّل النص التالف قبل أي إجراء';
+    box = '<div class="card" style="max-width:520px;background:#fff;color:#111;padding:18px;border-radius:12px">' +
+      '<h2>تعذّرت قراءة البيانات المحفوظة — الحفظ متوقف</h2>' +
+      '<p>السبب: ' + esc(DATA_REASON_TEXT[DATA.reason] || DATA.reason) + '.</p>' +
+      '<p>لم يُحذف ولم يُستبدل شيء، ولن يُكتب أي تغيير فوق البيانات الأصلية. ' + keep + '.</p>' +
+      '<p>لتتابع العمل: استعد البيانات من ملف نسخة احتياطية من الإعدادات، أو أعد المحاولة بعد إصلاح المتصفح.</p>' +
+      '<p><button onclick="downloadDamagedData()">تنزيل النص التالف كما هو</button> ' +
+      '<button onclick="location.reload()">إعادة المحاولة</button> ' +
+      '<button onclick="closeDataBanner()">متابعة للقراءة فقط</button></p></div>';
+  } else {
+    box = '<div class="card" style="max-width:520px;background:#fff;color:#111;padding:18px;border-radius:12px">' +
+      '<h2>لم يُحفظ آخر تغيير</h2>' +
+      '<p>السبب: ' + esc(kind === 'quota' ? 'مساحة التخزين في المتصفح ممتلئة' : (DATA.error || 'فشلت الكتابة')) + '.</p>' +
+      '<p>لا تغلق الصفحة قبل نجاح الحفظ، فالتغيير ما زال في الشاشة فقط.</p>' +
+      '<p><button onclick="retrySave()">إعادة محاولة الحفظ</button> <button onclick="closeDataBanner()">إغلاق التنبيه</button></p></div>';
+  }
+  b.innerHTML = box;
+}
+function hideDataBanner() { var b = document.getElementById('dataBanner'); if (b && b.remove) b.remove(); }
+function closeDataBanner() { hideDataBanner(); }
+function retrySave() { if (save()) toast('تم حفظ التغيير'); }
+function downloadDamagedData() {
+  if (DATA.raw === null) { toast('لا يوجد نص محفوظ لتنزيله', true); return; }
+  bkDownload(DATA.raw, 'albait-raw-damaged-' + bkStamp(new Date()) + '.txt');
+}
+/* قبل أي استبدال كامل للبيانات (مسح أو تحميل تجريبي): نسخة أصلية أولاً، وإن تعذّرت يُلغى الاستبدال. */
+function guardReplace(action) {
+  if (DATA.blocked) { toast('الحفظ متوقف بسبب تعذّر قراءة البيانات، ولا يمكن ' + action, true); showDataBanner('blocked'); return false; }
+  var raw = null;
+  try { raw = localStorage.getItem(KEY); } catch (e) { toast('تعذّرت قراءة البيانات الحالية، فأُلغي: ' + action, true); return false; }
+  if (raw === null) return true;
+  if (!keepRawCopy(raw, 'before-replace')) { toast('تعذّر حفظ نسخة من البيانات قبل ' + action + '، فأُلغي. صدّر نسخة احتياطية أولاً', true); return false; }
+  return true;
 }
 function ctx() { return { book: ST.book, stock: ST.stock, ledger: ST.ledger, rates: ST.rates, warehouseStocks: ST.warehouseStocks }; }
 function warehouseById(id) { return (ST.warehouses || []).filter(function (w) { return w.id === id; })[0]; }
@@ -1363,6 +1524,7 @@ function audit(action, ref, status, extra) {
   ST.audit.push(e);
 }
 function toast(msg, isErr) {
+  if (DATA.dirty && !isErr) { msg = 'لم يُحفظ بعد: ' + msg; isErr = true; }
   var d = document.createElement('div');
   d.className = 't' + (isErr ? ' e' : '');
   d.textContent = msg;
@@ -1955,40 +2117,109 @@ function addItem(f) {
   }, 'تمت إضافة الصنف', 'master', 'إضافة صنف') || false;
 }
 function scanInto(sel) {
-  if (!('BarcodeDetector' in window) || !navigator.mediaDevices) {
-    toast('المتصفح لا يدعم المسح بالكاميرا. أدخل الباركود يدوياً.', true); return;
+  if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    toast('يلزم فتح النظام عبر HTTPS أو localhost مع السماح باستخدام الكاميرا.', true); return;
   }
-  var det = new BarcodeDetector({ formats: ['ean_13', 'ean_8', 'code_128', 'qr_code'] });
-  navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' } }).then(function (stream) {
-    var v = document.createElement('video');
-    v.setAttribute('playsinline', ''); v.srcObject = stream; v.play().catch(function () {});
-    var box = document.createElement('div');
-    box.className = 'card'; box.style.position = 'fixed'; box.style.inset = '10px'; box.style.zIndex = 60;
-    box.appendChild(v);
-    var stop = document.createElement('button'); stop.textContent = 'إغلاق'; box.appendChild(stop);
+  if (!('BarcodeDetector' in window)) {
+    toast('هذا المتصفح لا يدعم قراءة الباركود بالكاميرا. استخدم Chrome أو أدخل الرمز يدوياً.', true); return;
+  }
+  var detector;
+  try {
+    var supported = BarcodeDetector.getSupportedFormats ? BarcodeDetector.getSupportedFormats() : null;
+    var wanted = ['ean_13', 'ean_8', 'code_128', 'qr_code'];
+    var formats = supported ? wanted.filter(function (f) { return supported.indexOf(f) >= 0; }) : wanted;
+    if (!formats.length) throw new Error('لا توجد صيغ باركود مدعومة');
+    detector = new BarcodeDetector({ formats: formats });
+  } catch (e) {
+    toast('تعذّر تهيئة قارئ الباركود في هذا المتصفح.', true); return;
+  }
+  navigator.mediaDevices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+  }).then(function (stream) {
+    var v = document.createElement('video'), box = document.createElement('div');
+    var closed = false, busy = false, started = false, timer = null;
+    v.setAttribute('playsinline', '');
+    v.setAttribute('autoplay', '');
+    v.muted = true;
+    v.srcObject = stream;
+    v.style.cssText = 'display:block;width:100%;max-height:72vh;object-fit:contain;background:#111;border-radius:12px';
+    box.className = 'card';
+    box.style.cssText = 'position:fixed;inset:10px;z-index:9999;display:flex;flex-direction:column;gap:12px;align-items:stretch;justify-content:center;background:#fff;padding:14px;overflow:auto';
+    var title = document.createElement('strong');
+    title.textContent = 'وجّه الكاميرا نحو الباركود';
+    var hint = document.createElement('div');
+    hint.textContent = 'ثبّت الرمز داخل إطار الكاميرا. سيتم إغلاق الماسح تلقائياً بعد القراءة.';
+    var close = document.createElement('button');
+    close.type = 'button'; close.textContent = 'إغلاق الكاميرا';
+    box.appendChild(title); box.appendChild(hint); box.appendChild(v); box.appendChild(close);
     document.body.appendChild(box);
-    function end() { stream.getTracks().forEach(function (t) { t.stop(); }); box.remove(); }
-    stop.onclick = end;
-    (function loop() {
-      if (!box.isConnected) return;
-      det.detect(v).then(function (codes) {
-        if (codes.length) {
+    function end() {
+      if (closed) return;
+      closed = true;
+      if (timer !== null) clearTimeout(timer);
+      stream.getTracks().forEach(function (track) { track.stop(); });
+      try { v.pause(); } catch (_) {}
+      v.srcObject = null;
+      if (box.parentNode) box.parentNode.removeChild(box);
+    }
+    close.onclick = end;
+    v.onloadedmetadata = function () {
+      if (started || closed) return;
+      started = true;
+      v.play().then(function () { loop(); }).catch(function () {
+        end(); toast('تعذّر تشغيل بث الكاميرا. تحقق من أذونات المتصفح.', true);
+      });
+    };
+    function loop() {
+      if (closed || document.hidden) {
+        if (!closed) timer = setTimeout(loop, 300);
+        return;
+      }
+      if (busy || v.readyState < 2 || !v.videoWidth || !v.videoHeight) {
+        timer = setTimeout(loop, 180); return;
+      }
+      busy = true;
+      Promise.resolve(detector.detect(v)).then(function (codes) {
+        if (closed) return;
+        var value = codes && codes.length ? String(codes[0].rawValue || '').trim() : '';
+        if (value) {
           var el = document.querySelector(sel);
-          if (el) el.value = codes[0].rawValue;
-          end(); toast('تم قراءة الباركود: ' + codes[0].rawValue);
-          if (sel === '#saleBc') lookupBc(codes[0].rawValue);
-          else if (sel === '#purchBc') purchBarcodeAdd(codes[0].rawValue);
-        } else setTimeout(loop, 250);
-      }).catch(function () { setTimeout(loop, 250); });
-    })();
-  }).catch(function () { toast('تعذّر الوصول إلى الكاميرا', true); });
+          if (el) {
+            el.value = value;
+            el.dispatchEvent(new Event('input', { bubbles: true }));
+            el.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          end();
+          toast('تمت قراءة الباركود: ' + value);
+          if (sel === '#saleBc') lookupBc(value);
+          else if (sel === '#purchBc') purchBarcodeAdd(value);
+        }
+      }).catch(function () {
+        // تستمر المحاولة؛ فالإطارات غير الواضحة لا ينبغي أن توقف الماسح.
+      }).then(function () {
+        busy = false;
+        if (!closed) timer = setTimeout(loop, 180);
+      });
+    }
+    // بعض المتصفحات تطلق metadata قبل أن يصبح الفيديو قابلاً للقراءة.
+    if (v.readyState >= 1) v.onloadedmetadata();
+  }).catch(function (err) {
+    var message = err && err.name === 'NotAllowedError' ? 'لم تسمح للمتصفح باستخدام الكاميرا.' :
+      err && err.name === 'NotFoundError' ? 'لم يتم العثور على كاميرا في الجهاز.' :
+      'تعذّر الوصول إلى الكاميرا. تحقق من الأذونات وعدم استخدام الكاميرا في تطبيق آخر.';
+    toast(message, true);
+  });
 }
 /* ---------- المشتريات ---------- */
 /* ---------- وحدات الشراء: حبة (الأساس) / شدة / كرتون ----------
    المخزون والبيع يبقيان بالحبة. الشراء بالشدة أو الكرتون يُحوَّل إلى حبات بعدد الحبات المسجّل للصنف،
    وسعر الوحدة يُقسم على هذا العدد ولا يُقبل إن لم يقبل القسمة بدقة عملة الفاتورة. */
-function unitList() { return ['حبة'].concat(Object.keys(shopInfo().units || {})); }
-function unitFactorGlobal(unit) { var n = Number((shopInfo().units || {})[unit]); return Number.isInteger(n) && n > 0 ? n : 0; }
+function unitList() { return ['حبة'].concat(Object.keys(shopInfo().units || {}).filter(function (u) { return u !== 'درزن'; })); }
+function unitFactorGlobal(unit) {
+  if (unit === 'درزن') return 12;
+  var n = Number((shopInfo().units || {})[unit]); return Number.isInteger(n) && n > 0 ? n : 0;
+}
 var PUR_TAB = 'manual';          // manual | piece | excel | vendors | suggest
 var PXI = null, PXI_LAST = null; // معاينة استيراد فواتير الشراء ونتيجته
 var PUI = null; // استيراد أصناف وكميات كفاتورة شراء مرتبطة بمورد
@@ -1997,12 +2228,16 @@ function hasItem(k) { return Object.prototype.hasOwnProperty.call(ST.items, k); 
 function unitFactor(k, unit) {
   unit = unit || 'حبة';
   if (unit === 'حبة') return 1;
+  if (unit === 'درزن') return 12;
   var it = hasItem(k) ? ST.items[k] : null, own = it && it.packs ? Number(it.packs[unit]) : 0;
   if (Number.isInteger(own) && own > 0) return own;   // تخصيص الصنف يتقدم على الإعداد العام
+  // الشدة والكرتون وحدتان خاصتان بالصنف؛ لا نستخدم لهما معاملاً عاماً موحداً.
+  if (unit === 'شدة' || unit === 'كرتون') return 0;
   return unitFactorGlobal(unit);
 }
 function unitOpts(sel) {
-  return unitList().map(function (u) { return '<option' + (u === sel ? ' selected' : '') + '>' + u + '</option>'; }).join('');
+  var units = ['حبة', 'درزن'].concat(unitList().slice(1).filter(function (u) { return u !== 'درزن'; }));
+  return units.map(function (u) { return '<option' + (u === sel ? ' selected' : '') + '>' + u + '</option>'; }).join('');
 }
 function purchLineRow(piece) {
   var unitCell = piece ? '<span class="un-fixed" style="min-width:70px">حبة</span>' : '<select class="un" onchange="purchaseLiveSummary()">' + unitOpts('حبة') + '</select>';
@@ -2400,26 +2635,29 @@ function saveItemPacks(f) {
 }
 function packText(it) {
   var names = unitList().slice(1);
-  if (!names.length) return 'حبة فقط';
-  return names.map(function (u) {
+  var parts = ['درزن = 12 حبة (ثابت)'];
+  if (!names.length) return 'حبة؛ ' + parts[0];
+  return parts.concat(names.map(function (u) {
     var f = unitFactor(it.code, u), own = it.packs && it.packs[u];
     return f ? u + ' = ' + f + ' حبة' + (own ? ' (خاص بالصنف)' : ' (الإعداد العام)') : u + ': لم يُحدَّد';
-  }).join('، ');
+  })).join('، ');
 }
 
 /* ---------- إعداد وحدات الكميات (عام لكل الأصناف) ---------- */
 function unitsCard() {
   var units = shopInfo().units || {}, names = Object.keys(units);
   if (!can('master')) {
-    return '<div class="card"><h2>وحدات الكميات</h2>' + (names.length ? '<p class="note">' + names.map(function (u) { return esc(u) + ' = ' + esc(units[u] || 'غير محدد') + ' حبة'; }).join(' — ') + '</p>' : '<p class="note">لم تُعرَّف وحدات بعد.</p>') + '</div>';
+    return '<div class="card"><h2>وحدات الكميات</h2>' + (names.length ? '<p class="note">' + names.map(function (u) { return (u === 'درزن') ? 'درزن = 12 حبة (ثابت)' : ((u === 'شدة' || u === 'كرتون') ? esc(u) + ': معامل خاص بكل صنف' : esc(u) + ' = ' + esc(units[u] || 'غير محدد') + ' حبة'); }).join(' — ') + '</p>' : '<p class="note">لم تُعرَّف وحدات بعد.</p>') + '</div>';
   }
   var rows = names.map(function (u) {
+    if (u === 'درزن') return '<p class="note">الدرزن = 12 حبة دائماً؛ لا يقبل التعديل.</p>';
+    if (u === 'شدة' || u === 'كرتون') return '<p class="note">' + esc(u) + ': معامل خاص بكل صنف من تفاصيل بطاقة الصنف؛ لا يوجد معامل عام.</p>';
     return '<form class="g" onsubmit="return setUnit(this)" style="margin-bottom:6px"><input type="hidden" name="n" value="' + esc(u) + '">' +
       '<label>' + esc(u) + '<input name="v" inputmode="numeric" value="' + esc(units[u] || '') + '" placeholder="كم حبة؟" style="width:120px"></label>' +
       '<button class="p">حفظ</button> <button type="button" onclick="delUnit(this.form.n.value)">حذف الوحدة</button></form>';
   }).join('');
   return '<div class="card"><h2>وحدات الكميات</h2>' +
-    '<p class="note">حدّد كم حبة تحتوي كل وحدة. يُستخدم هذا العدد في الشراء لكل الأصناف، ويمكن تخصيص عدد لصنف معين من تفاصيله. الحبة هي الوحدة الأساسية ولا تتغير.</p>' +
+    '<p class="note">الحبة هي الوحدة الأساسية، والدرزن ثابت = 12 حبة. معامل الشدة والكرتون خاص بكل صنف من تفاصيل بطاقة الصنف، أما الوحدات الأخرى فيمكن تعريف معامل عام لها وتخصيصه للصنف.</p>' +
     (rows || '<p class="note">لا توجد وحدات بعد. أضف الأولى من الأسفل.</p>') +
     '<h3>إضافة وحدة جديدة</h3><form class="g" onsubmit="return addUnit(this)">' +
     '<label>اسم الوحدة<input name="n" required placeholder="مثال: علبة" style="width:150px"></label>' +
@@ -2434,6 +2672,8 @@ function setUnit(f) {
   run(function () {
     var n = f.n.value, units = Object.assign({}, shopInfo().units || {});
     if (!Object.prototype.hasOwnProperty.call(units, n)) throw new Error('الوحدة غير موجودة');
+    if (n === 'درزن') throw new Error('الدرزن ثابت ويساوي 12 حبة ولا يقبل التعديل');
+    if (n === 'شدة' || n === 'كرتون') throw new Error('معامل ' + n + ' يُحدَّد لكل صنف من تفاصيل بطاقة الصنف ولا يقبل معاملاً عاماً');
     units[n] = unitCount(f.v.value);
     ST.shop = Object.assign({}, shopInfo(), { units: units });
     return 'الوحدة ' + n + ' = ' + units[n] + ' حبة';
@@ -2445,6 +2685,8 @@ function addUnit(f) {
     var n = String(f.n.value || '').trim(), units = Object.assign({}, shopInfo().units || {});
     if (!n) throw new Error('اكتب اسم الوحدة');
     if (n === 'حبة') throw new Error('الحبة هي الوحدة الأساسية ولا تُضاف');
+    if (n === 'درزن') throw new Error('الدرزن ثابت ويساوي 12 حبة ولا يُضاف كوحدة عامة');
+    if (n === 'شدة' || n === 'كرتون') throw new Error('الوحدة ' + n + ' معرفة مسبقاً ومعاملها خاص بكل صنف');
     if (n.length > 20) throw new Error('اسم الوحدة أطول من 20 حرفاً');
     if (Object.prototype.hasOwnProperty.call(units, n)) throw new Error('الوحدة موجودة سابقاً');
     units[n] = unitCount(f.v.value);
@@ -2454,6 +2696,8 @@ function addUnit(f) {
   return false;
 }
 function delUnit(n) {
+  if (n === 'درزن') { toast('الدرزن وحدة ثابتة تساوي 12 حبة ولا تُحذف', true); return; }
+  if (n === 'شدة' || n === 'كرتون') { toast('الوحدة ' + n + ' أساسية لمعاملات الأصناف ولا تُحذف', true); return; }
   if (!confirm('حذف الوحدة «' + n + '»؟ التخصيصات الخاصة بالأصناف تبقى كما هي.')) return;
   run(function () {
     var units = Object.assign({}, shopInfo().units || {});
@@ -2504,6 +2748,14 @@ function purchaseImportMatch(f, mode) {
   if (!code) return { error: 'الصنف غير موجود؛ أدخل رمزاً داخلياً للصنف الجديد' };
   return { code: code, existing: false, match: 'صنف جديد' };
 }
+function purchaseImportWarehouseId(value) {
+  var s = String(value || '').trim();
+  if (!s) return '';
+  var all = ST.warehouses || [], byId = all.filter(function (x) { return x.id === s; });
+  if (byId.length === 1) return byId[0].active !== false ? byId[0].id : '';
+  var byName = all.filter(function (x) { return xiNorm(x.name) === xiNorm(s); });
+  return byName.length === 1 && byName[0].active !== false ? byName[0].id : '';
+}
 function purchaseImportParseGrid(grid, currency, date, matchMode) {
   matchMode = matchMode || 'auto';
   var hi = -1;
@@ -2514,11 +2766,13 @@ function purchaseImportParseGrid(grid, currency, date, matchMode) {
     code: ['الرمز','رمز الصنف','الرمز الداخلي','code','sku','item code'],
     barcode: ['الباركود','باركود','barcode','ean'],
     qty: ['الكمية','كمية الشراء','qty','quantity'],
-    bonus: ['البونص','بونص','مجاني','كمية مجانية','bonus','free qty'],
-    unit: ['الوحدة','unit'],
+    bonus: ['البونص','البونص المجاني','بونص','مجاني','كمية مجانية','bonus','free qty'],
+    unit: ['الوحدة','وحدة الشراء','unit','purchase unit'],
     cost: ['التكلفة','سعر الشراء','سعر الوحدة','تكلفة الوحدة','cost','purchase price','unit cost','price'],
     costCur: ['عملة التكلفة','عملة الشراء','عملة السعر','cost currency','currency'],
-    sale: ['سعر البيع','sale price'], saleCur: ['عملة البيع','sale currency']
+    sale: ['سعر البيع','sale price'], saleCur: ['عملة البيع','sale currency'],
+    warehouse: ['المستودع','مستودع','warehouse','stockroom'],
+    factor: ['معامل التحويل للصنف الجديد','معامل الوحدة','عدد الحبات في الوحدة','unit factor','conversion factor']
   };
   var map = {}, hdr = grid[hi];
   hdr.forEach(function (v, i) { var n = xiNorm(v); Object.keys(aliases).forEach(function (k) { if (aliases[k].some(function (a) { return xiNorm(a) === n; }) && map[k] === undefined) map[k] = i; }); });
@@ -2528,27 +2782,52 @@ function purchaseImportParseGrid(grid, currency, date, matchMode) {
   for (var ri = hi + 1; ri < grid.length; ri++) {
     var src = grid[ri]; if (!src || !src.some(function (c) { return String(c || '').trim() !== ''; })) continue;
     var get = function (k) { return map[k] === undefined ? '' : String(src[map[k]] == null ? '' : src[map[k]]).trim(); };
-    var f = { name:get('name'), code:get('code'), barcode:get('barcode'), qty:get('qty'), bonus:get('bonus'), unit:get('unit') || 'حبة', cost:get('cost'), costCur:get('costCur') || currency, sale:get('sale'), saleCur:get('saleCur') || 'YER' };
+    var f = { name:get('name'), code:get('code'), barcode:get('barcode'), qty:get('qty'), bonus:get('bonus'), unit:get('unit') || 'حبة', cost:get('cost'), costCur:get('costCur') || currency, sale:get('sale'), saleCur:get('saleCur') || 'YER', warehouse:get('warehouse'), factor:get('factor') };
     var r = { row: ri + 1, f: f, errors: [], warnings: [], code: '', isNew: false, prepared: null };
+    if (f.warehouse) {
+      var warehouseId = purchaseImportWarehouseId(f.warehouse);
+      if (!warehouseId) r.errors.push('المستودع غير موجود أو غير نشط: ' + f.warehouse);
+      else f.warehouse = warehouseId;
+    }
     var match = purchaseImportMatch(f, matchMode);
     if (match.error) r.errors.push(match.error);
-    else { r.code = match.code; r.isNew = !match.existing; if (match.existing) r.warnings.push('مطابقة حسب ' + match.match + ': ' + match.code); }
+    else {
+      r.code = match.code; r.isNew = !match.existing;
+      if (match.existing) r.warnings.push('مطابقة حسب ' + match.match + ': ' + match.code);
+      if (f.code && match.match !== 'الرمز' && match.existing && f.code !== match.code) r.warnings.push('الرمز الوارد غير مطابق؛ تم اعتماد المطابقة الأقوى حسب ' + match.match);
+      if (f.code && hasItem(f.code) && f.code !== match.code) r.errors.push('الرمز والباركود/الاسم يشيران إلى صنفين مختلفين');
+      if (f.barcode && match.existing && ST.items[match.code].barcode && ST.items[match.code].barcode !== f.barcode) r.errors.push('الباركود لا يطابق بطاقة الصنف المحدد');
+      if (match.existing && f.name && xiNorm(ST.items[match.code].name) !== xiNorm(f.name)) r.warnings.push('اسم الملف يختلف عن اسم بطاقة الصنف المطابق؛ لن يتغير اسم الصنف');
+    }
     if (!f.name) r.errors.push('اسم الصنف مطلوب');
+    else if (f.name.length > 200) r.errors.push('اسم الصنف أطول من 200 حرف');
     if (r.isNew && !f.code) r.errors.push('رمز الصنف الجديد مطلوب');
+    if (f.code && f.code.length > 40) r.errors.push('الرمز الداخلي أطول من 40 حرفاً');
     if (!r.code && f.code) r.code = f.code;
     var qty = /^\d+$/.test(f.qty) ? Number(f.qty) : NaN, bonus = f.bonus === '' ? 0 : (/^\d+$/.test(f.bonus) ? Number(f.bonus) : NaN);
     if (!Number.isInteger(qty) || qty <= 0) r.errors.push('الكمية يجب أن تكون عدداً صحيحاً أكبر من صفر');
     if (!Number.isInteger(bonus) || bonus < 0) r.errors.push('البونص يجب أن يكون عدداً صحيحاً غير سالب');
     try { if (xiCur(f.costCur) !== currency) r.errors.push('عملة سعر الشراء ' + xiCur(f.costCur) + ' تختلف عن عملة الفاتورة ' + currency); }
     catch (e) { r.errors.push(e.message); }
-    var factor = r.code && hasItem(r.code) ? unitFactor(r.code, f.unit) : (f.unit === 'حبة' ? 1 : unitFactorGlobal(f.unit));
-    if (!factor) r.errors.push('الوحدة «' + f.unit + '» ليس لها عدد حبات محدد لهذا الصنف');
+    var factor = 0;
+    if (r.code && hasItem(r.code)) factor = unitFactor(r.code, f.unit);
+    else if (f.unit === 'حبة') factor = 1;
+    else if (f.unit === 'درزن') factor = 12;
+    else if (/^\d+$/.test(f.factor) && Number(f.factor) >= 2) factor = Number(f.factor);
+    if (!factor) r.errors.push('الوحدة «' + f.unit + '» ليس لها معامل تحويل معروف لهذا الصنف. أكمل بطاقة الصنف أو أدخل معامل الصنف الجديد صراحةً.');
+    if (r.isNew && f.unit !== 'حبة' && f.unit !== 'درزن' && (!/^\d+$/.test(f.factor) || Number(f.factor) < 2)) {
+      r.errors.push('الصنف الجديد يحتاج معامل تحويل صحيحاً أكبر من 1 في عمود معامل التحويل للصنف الجديد');
+    }
+    if (r.isNew && f.unit === 'درزن' && f.factor && Number(f.factor) !== 12) r.errors.push('الدرزن يساوي 12 حبة دائماً');
+    if (f.warehouse && !(ST.warehouses || []).some(function (w) { return w.id === f.warehouse && w.active !== false; })) r.errors.push('المستودع غير موجود أو غير نشط: ' + f.warehouse);
     try {
       if (r.errors.length === 0) {
-        var prep = purchPrepare([{ item:r.code, unit:f.unit, qty:qty, bonusQty:bonus, unitPrice:f.cost }], currency)[0];
-        r.prepared = prep;
+        var priceMinor = ERP.toMinor(f.cost, currency);
+        if (priceMinor <= 0) throw new Error('سعر الشراء يجب أن يكون أكبر من صفر');
+        if (priceMinor % factor !== 0) throw new Error('سعر وحدة «' + f.unit + '» لا يُقسم على ' + factor + ' حبة بدقة عملة الفاتورة');
+        r.prepared = { item:r.code, qty:qty * factor, bonusQty:bonus * factor, unitPrice:ERP.fromMinor(priceMinor / factor, currency), unit:f.unit, factor:factor };
         if (f.barcode && !BC_RE.test(f.barcode)) r.errors.push('الباركود غير صالح');
-        if (f.sale !== '') { var sc = xiCur(f.saleCur); r.sale = { cur: sc, minor: ERP.toMinor(f.sale, sc) }; }
+        if (f.sale !== '') { var sc = xiCur(f.saleCur), saleMinor = ERP.toMinor(f.sale, sc); if (saleMinor <= 0) throw new Error('سعر البيع يجب أن يكون أكبر من صفر'); r.sale = { cur: sc, minor: saleMinor }; }
       }
     } catch (e) { r.errors.push(e.message); }
     if (r.isNew && ST.items[r.code]) r.errors.push('الرمز الداخلي مستخدم بالفعل');
@@ -2556,10 +2835,27 @@ function purchaseImportParseGrid(grid, currency, date, matchMode) {
     rows.push(r);
   }
   if (!rows.length) throw new Error('لا توجد صفوف أصناف في الملف');
-  var byCode = {}, byBarcode = {};
-  rows.forEach(function (r) { if (r.code) (byCode[r.code] = byCode[r.code] || []).push(r); if (r.f.barcode) (byBarcode[r.f.barcode] = byBarcode[r.f.barcode] || []).push(r); });
-  Object.keys(byCode).forEach(function (k) { if (byCode[k].length > 1) byCode[k].forEach(function (r) { r.errors.push('تكرار الصنف في الملف: ' + k); }); });
-  Object.keys(byBarcode).forEach(function (k) { if (byBarcode[k].length > 1) byBarcode[k].forEach(function (r) { r.errors.push('تكرار الباركود في الملف: ' + k); }); });
+  var byCodeWarehouse = {}, byBarcode = {};
+  rows.forEach(function (r) {
+    var whKey = r.code + '\\u0000' + (r.f.warehouse || '@default');
+    if (r.code) (byCodeWarehouse[whKey] = byCodeWarehouse[whKey] || []).push(r);
+    if (r.f.barcode) (byBarcode[r.f.barcode] = byBarcode[r.f.barcode] || []).push(r);
+  });
+  Object.keys(byCodeWarehouse).forEach(function (k) { if (byCodeWarehouse[k].length > 1) byCodeWarehouse[k].forEach(function (r) { r.errors.push('تكرار الصنف في المستودع نفسه داخل الملف: ' + r.code); }); });
+  var byItemCode = {};
+  rows.forEach(function (r) { if (r.code) (byItemCode[r.code] = byItemCode[r.code] || []).push(r); });
+  Object.keys(byItemCode).forEach(function (code) {
+    var group = byItemCode[code];
+    if (group.length > 1 && group.some(function (r) { return r.isNew; })) {
+      group.forEach(function (r) { r.errors.push('الصنف الجديد مكرر في الملف عبر أكثر من سطر؛ أنشئه مرة واحدة ثم وزّع المخزون بعد ذلك'); });
+    }
+    var prices = group.filter(function (r) { return r.f.sale !== ''; }).map(function (r) { return String(r.f.saleCur || 'YER').trim().toUpperCase() + ':' + r.f.sale; });
+    if (new Set(prices).size > 1) group.forEach(function (r) { r.errors.push('سعر البيع المقدم للصنف نفسه غير متطابق بين الأسطر'); });
+  });
+  Object.keys(byBarcode).forEach(function (k) {
+    var distinct = byBarcode[k].filter(function (r, i, a) { return a.findIndex(function (x) { return x.code === r.code; }) === i; });
+    if (distinct.length > 1) byBarcode[k].forEach(function (r) { r.errors.push('الباركود مكرر لأكثر من صنف في الملف'); });
+  });
   return { rows:rows, currency:currency, date:date, matchMode:matchMode, grid:grid, headerIndex:hi, colMap:map, ok:rows.every(function (r) { return !r.errors.length; }) };
 }
 function purchaseImportLoadGrid(grid, fileName, currency, date, matchMode) {
@@ -2569,7 +2865,7 @@ function purchaseImportLoadGrid(grid, fileName, currency, date, matchMode) {
 }
 function purchaseImportEditCell(rowNo, field, value) {
   if (!PUI) return false;
-  var labels = { code:'الرمز', barcode:'الباركود', name:'اسم الصنف', qty:'الكمية', bonus:'البونص', unit:'الوحدة', cost:'سعر الشراء', sale:'سعر البيع' };
+  var labels = { code:'الرمز', barcode:'الباركود', name:'اسم الصنف', qty:'الكمية', bonus:'البونص', unit:'الوحدة', cost:'سعر الشراء', sale:'سعر البيع', costCur:'عملة الشراء', saleCur:'عملة البيع', warehouse:'المستودع', factor:'معامل التحويل للصنف الجديد' };
   if (!Object.prototype.hasOwnProperty.call(labels, field)) return false;
   var grid = PUI.grid, rowIndex = Number(rowNo) - 1, col = PUI.colMap[field];
   if (!Number.isInteger(rowIndex) || rowIndex <= PUI.headerIndex || rowIndex >= grid.length) return false;
@@ -2580,16 +2876,16 @@ function purchaseImportEditCell(rowNo, field, value) {
   }
   while (grid[rowIndex].length <= col) grid[rowIndex].push('');
   grid[rowIndex][col] = String(value == null ? '' : value).trim();
-  var fileName = PUI.fileName, supplier = PUI.supplier || '', vendorInvoice = PUI.vendorInvoice || '';
+  var fileName = PUI.fileName, supplier = PUI.supplier || '', vendorInvoice = PUI.vendorInvoice || '', defaultWarehouse = PUI.defaultWarehouse || 'main';
   PUI = purchaseImportParseGrid(grid, PUI.currency, PUI.date, PUI.matchMode);
-  PUI.fileName = fileName; PUI.supplier = supplier; PUI.vendorInvoice = vendorInvoice;
+  PUI.fileName = fileName; PUI.supplier = supplier; PUI.vendorInvoice = vendorInvoice; PUI.defaultWarehouse = defaultWarehouse;
   render();
   return true;
 }
 function purchaseImportSetMatchMode(mode) {
   if (!PUI) return;
-  var fileName = PUI.fileName, grid = PUI.grid, currency = PUI.currency, date = PUI.date, supplier = PUI.supplier || '', vendorInvoice = PUI.vendorInvoice || '';
-  PUI = purchaseImportParseGrid(grid, currency, date, mode); PUI.fileName = fileName; PUI.supplier = supplier; PUI.vendorInvoice = vendorInvoice; render();
+  var fileName = PUI.fileName, grid = PUI.grid, currency = PUI.currency, date = PUI.date, supplier = PUI.supplier || '', vendorInvoice = PUI.vendorInvoice || '', defaultWarehouse = PUI.defaultWarehouse || 'main';
+  PUI = purchaseImportParseGrid(grid, currency, date, mode); PUI.fileName = fileName; PUI.supplier = supplier; PUI.vendorInvoice = vendorInvoice; PUI.defaultWarehouse = defaultWarehouse; render();
 }
 function purchaseImportPickFile(input) {
   var file = input.files && input.files[0]; input.value = '';
@@ -2601,19 +2897,20 @@ function purchaseImportPickFile(input) {
   var supplier = f && f.p ? String(f.p.value || '').trim() : '';
   if (!supplier) { toast('اختر المورد قبل رفع ملف الشراء', true); return; }
   var vendorInvoice = f && f.vendorInvoice ? String(f.vendorInvoice.value || '').trim() : '';
+  var defaultWarehouse = f && f.warehouse ? String(f.warehouse.value || 'main') : 'main';
   var reader = new FileReader();
   reader.onerror = function () { toast('تعذرت قراءة الملف', true); };
   reader.onload = function () {
     var promise = /\.csv$/i.test(file.name) ? Promise.resolve({ grid:purchaseCsvGrid(reader.result), sheetName:'CSV' }) :
       (/\.xlsx$/i.test(file.name) ? xlsxRead(reader.result) : Promise.reject(new Error('الصيغة المدعومة هي XLSX أو CSV')));
-    promise.then(function (g) { purchaseImportLoadGrid(g.grid, file.name, cur, date, mode); PUI.supplier = supplier; PUI.vendorInvoice = vendorInvoice; render(); }, function (e) { PUI = null; toast(e.message || String(e), true); });
+    promise.then(function (g) { purchaseImportLoadGrid(g.grid, file.name, cur, date, mode); PUI.supplier = supplier; PUI.vendorInvoice = vendorInvoice; PUI.defaultWarehouse = defaultWarehouse; render(); }, function (e) { PUI = null; toast(e.message || String(e), true); });
   };
   if (/\.csv$/i.test(file.name)) reader.readAsText(file, 'utf-8'); else reader.readAsArrayBuffer(file);
 }
 function purchaseImportErrorsCsv() {
   if (!PUI) return;
-  var rows = [['رقم الصف','الرمز','اسم الصنف','الباركود','الكمية','الوحدة','البونص','سعر الشراء','عملة الشراء','سعر البيع','عملة البيع','الأخطاء','التحذيرات']];
-  PUI.rows.filter(function (r) { return r.errors.length; }).forEach(function (r) { rows.push([r.row,r.f.code,r.f.name,r.f.barcode,r.f.qty,r.f.unit,r.f.bonus,r.f.cost,r.f.costCur,r.f.sale,r.f.saleCur,r.errors.join(' | '),r.warnings.join(' | ')]); });
+  var rows = [['رقم الصف','الرمز','اسم الصنف','الباركود','الكمية','الوحدة','البونص','سعر الشراء','عملة الشراء','سعر البيع','عملة البيع','المستودع','معامل التحويل للصنف الجديد','الأخطاء','التحذيرات']];
+  PUI.rows.filter(function (r) { return r.errors.length; }).forEach(function (r) { rows.push([r.row,r.f.code,r.f.name,r.f.barcode,r.f.qty,r.f.unit,r.f.bonus,r.f.cost,r.f.costCur,r.f.sale,r.f.saleCur,r.f.warehouse,r.f.factor,r.errors.join(' | '),r.warnings.join(' | ')]); });
   var csv = '\uFEFF' + rows.map(function (r) { return r.map(function (x) { return '"' + String(x == null ? '' : x).replace(/"/g,'""') + '"'; }).join(','); }).join('\r\n');
   var blob = new Blob([csv], { type:'text/csv;charset=utf-8' }), url = URL.createObjectURL(blob), a = document.createElement('a');
   a.href = url; a.download = 'purchase-import-errors.csv'; a.click(); URL.revokeObjectURL(url);
@@ -2623,6 +2920,8 @@ function purchaseImportCommit(f) {
   if (!can('purchase') || !can('master')) { toast('لا تملك صلاحيات استيراد الشراء', true); return false; }
   var bad = PUI.rows.filter(function (r) { return r.errors.length; });
   if (bad.length) { toast('يوجد ' + bad.length + ' صفاً به أخطاء؛ أصلحها قبل الترحيل', true); return false; }
+  var hasNew = PUI.rows.some(function (r) { return r.isNew; });
+  if (hasNew && !(f.approveNewItems && f.approveNewItems.checked)) { toast('وافق صراحةً على إنشاء الأصناف الجديدة بعد مراجعة بياناتها', true); return false; }
   return run(function () {
     var snap = bkParse(bkStringify(ST));
     try {
@@ -2631,17 +2930,36 @@ function purchaseImportCommit(f) {
       if (f.matchMode && PUI.matchMode !== f.matchMode.value) throw new Error('غيّرت طريقة مطابقة الأصناف بعد المعاينة؛ أعد اختيار الملف');
       if (PUI.date && PUI.date !== date) throw new Error('غيّرت تاريخ الفاتورة بعد المعاينة؛ أعد رفع الملف حتى تُعاد فحوص سعر الصرف');
       if (PUI.supplier && PUI.supplier !== party) throw new Error('غيّرت المورد بعد المعاينة؛ أعد رفع الملف حتى يبقى الاستيراد مرتبطاً بالمورد الصحيح');
+      if (PUI.vendorInvoice && PUI.vendorInvoice !== String(f.vendorInvoice ? f.vendorInvoice.value || '' : '').trim()) throw new Error('غيّرت رقم فاتورة المورد بعد المعاينة؛ أعد رفع الملف');
       if (!party) throw new Error('اسم المورد مطلوب');
+      var vendorInvoice = String(f.vendorInvoice ? f.vendorInvoice.value || '' : '').trim();
+      if (!vendorInvoice) throw new Error('رقم فاتورة المورد مطلوب لمنع ترحيل الفاتورة نفسها مرتين');
       if (!date) throw new Error('تاريخ فاتورة الشراء مطلوب');
+      if (!f.warehouse || !f.warehouse.value) throw new Error('اختر المستودع الافتراضي لرأس الفاتورة');
+      var defaultWh = f.warehouse.value;
+      if (!(ST.warehouses || []).some(function (w) { return w.id === defaultWh && w.active !== false; })) throw new Error('المستودع الافتراضي غير موجود أو غير نشط');
+      if (PUI.defaultWarehouse && PUI.defaultWarehouse !== defaultWh) throw new Error('غيّرت المستودع الافتراضي بعد المعاينة؛ أعد رفع الملف');
+      var duplicateRows = {};
+      PUI.rows.forEach(function (r) {
+        var key = r.code + '\\u0000' + (r.f.warehouse || defaultWh);
+        if (duplicateRows[key]) throw new Error('الصنف ' + r.code + ' مكرر في المستودع نفسه في السطرين ' + duplicateRows[key] + ' و' + r.row);
+        duplicateRows[key] = r.row;
+      });
+      var duplicate = setOf('purchase').filter(function (d) { return xiNorm(d.party) === xiNorm(party) && String(d.supplierInvoiceNo || '').trim().toLowerCase().replace(/\s+/g,'') === vendorInvoice.toLowerCase().replace(/\s+/g,''); })[0];
+      if (duplicate) throw new Error('فاتورة المورد ' + vendorInvoice + ' مسجلة مسبقاً للمورد نفسه بتاريخ ' + duplicate.date + ' برقم داخلي ' + duplicate.id);
       ERP.rateFor(ST.rates, cur, date);
       var lines = [], bonuses = [];
       PUI.rows.forEach(function (r) {
-        var q = r.prepared;
-        if (r.isNew) ST.items[r.code] = { code:r.code, name:r.f.name, barcode:r.f.barcode || '', unit:r.f.unit || 'حبة', sale:r.sale || null };
-        else if (r.sale) ST.items[r.code].sale = r.sale;
+        var q = r.prepared, wh = r.f.warehouse || defaultWh;
+        if (!(ST.warehouses || []).some(function (w) { return w.id === wh && w.active !== false; })) throw new Error('المستودع غير موجود أو غير نشط في السطر ' + r.row + ': ' + wh);
+        if (r.isNew) {
+          var packs = {};
+          if (q.unit !== 'حبة' && q.unit !== 'درزن') packs[q.unit] = q.factor;
+          ST.items[r.code] = { code:r.code, name:r.f.name, barcode:r.f.barcode || '', unit:q.unit || 'حبة', packs:packs, sale:r.sale || null };
+        } else if (r.sale) ST.items[r.code].sale = r.sale;
         else if (r.f.barcode && !ST.items[r.code].barcode) ST.items[r.code].barcode = r.f.barcode;
-        lines.push({ item:r.code, qty:q.qty, unitPrice:q.unitPrice });
-        if (q.bonusQty) bonuses.push({ item:r.code, qty:q.bonusQty, costBase:0 });
+        lines.push({ item:r.code, qty:q.qty, unitPrice:q.unitPrice, warehouse:wh });
+        if (q.bonusQty) bonuses.push({ item:r.code, qty:q.bonusQty, costBase:0, warehouse:wh });
       });
       var id = nextId('PUR', 'purchase'), paid = f.pd.value || '0';
       if (f.pm && f.pm.value === 'credit') paid = '0';
@@ -2649,14 +2967,24 @@ function purchaseImportCommit(f) {
         var sub = lines.reduce(function (sum, l) { return sum + ERP.toMinor(l.unitPrice, cur) * l.qty; }, 0);
         paid = ERP.fromMinor(sub - ERP.toMinor(f.dis.value || '0', cur) + ERP.toMinor(f.ex.value || '0', cur), cur);
       }
-      var wh = f.warehouse ? f.warehouse.value : 'main';
+      var wh = defaultWh;
+      var discountMinor = ERP.toMinor(f.dis.value || '0', cur), extraMinor = ERP.toMinor(f.ex.value || '0', cur), paidMinor = ERP.toMinor(paid || '0', cur);
+      if (discountMinor < 0 || extraMinor < 0 || paidMinor < 0) throw new Error('الخصم والمصاريف والمدفوع يجب ألا تكون سالبة');
+      var subtotal = lines.reduce(function (sum, l) { return sum + ERP.toMinor(l.unitPrice, cur) * l.qty; }, 0);
+      var netTotal = subtotal - ERP.toMinor(f.dis.value || '0', cur) + ERP.toMinor(f.ex.value || '0', cur);
+      if (!f.total || !String(f.total.value || '').trim()) throw new Error('أدخل إجمالي الفاتورة النهائي للتحقق من مطابقته لإجمالي السطور');
+      var stated = ERP.toMinor(f.total.value, cur);
+      if (stated !== netTotal) throw new Error('إجمالي الفاتورة المدخل لا يطابق إجمالي السطور بعد الخصم والمصاريف. المتوقع ' + ERP.fromMinor(netTotal, cur) + ' ' + cur);
       var doc = ERP.purchase(ctx(), { id:id, date:date, party:party, currency:cur, lines:lines, discount:f.dis.value || '0', extra:f.ex.value || '0', paid:paid, warehouse:wh, by:me().name });
-      if (bonuses.length) { ERP.openingStock(ctx(), { date:date, by:me().name, ref:'BONUS:' + id, memo:'بونص مجاني مع استيراد الشراء ' + id, rows:bonuses }); bonuses.forEach(function(b){ var st=warehouseStock(wh,b.item); st.qty += b.qty; ST.warehouseStocks[wh][b.item]=st; }); }
+      if (bonuses.length) {
+        ERP.openingStock(ctx(), { date:date, by:me().name, ref:'BONUS:' + id, memo:'بونص مجاني مع استيراد الشراء ' + id, rows:bonuses });
+        bonuses.forEach(function(b){ var st=warehouseStock(b.warehouse,b.item); st.qty += b.qty; ST.warehouseStocks[b.warehouse][b.item]=st; });
+      }
       if (f.updateSale && f.updateSale.checked) {
         var missingSaleCodes = PUI.rows.filter(function (r) { return !r.sale; }).map(function (r) { return r.code; });
         applySuggestedSalePrices(missingSaleCodes, f.margin ? f.margin.value : '20', true);
       }
-      doc.supplierInvoiceNo = String(f.vendorInvoice ? f.vendorInvoice.value || '' : '').trim();
+      doc.supplierInvoiceNo = vendorInvoice;
       doc.importFile = PUI.fileName; doc.warehouse = wh;
       ST.vendors = ST.vendors || [];
       if (!ST.vendors.some(function (v) { return v.name === party; })) ST.vendors.push({ id:'VEN-' + Date.now().toString(36), name:party });
@@ -2667,29 +2995,50 @@ function purchaseImportCommit(f) {
     } catch (e) { ST = snap; throw e; }
   }, 'تم ترحيل الملف كفاتورة شراء وربط الأصناف بالمورد والمخزون', 'purchase', 'استيراد شراء من ملف') || false;
 }
+function purchaseImportTemplate() {
+  if (!can('purchase') || !can('master')) { toast('لا تملك صلاحية استيراد الشراء', true); return; }
+  var head = ['اسم الصنف','الرمز الداخلي','الباركود','الكمية','وحدة الشراء','البونص المجاني','سعر الشراء','عملة الشراء','سعر البيع','عملة البيع','المستودع','معامل التحويل للصنف الجديد'];
+  var help = [
+    ['البند','التعليمات'],
+    ['رأس الفاتورة','أدخل المورد ورقم فاتورة المورد والتاريخ والعملة وطريقة السداد والمستودع الافتراضي في شاشة الاستيراد داخل النظام.'],
+    ['المستودع','اختياري لكل سطر. إذا ترك فارغاً يستخدم مستودع رأس الفاتورة. يجب أن يكون المستودع موجوداً ونشطاً.'],
+    ['المطابقة','الرمز الداخلي ثم الباركود ثم الاسم الكامل الفريد. إذا تعارضت المعرفات أو كان الاسم غامضاً يُرفض السطر.'],
+    ['الوحدة','الحبة أساس، والدرزن = 12 حبة. الشدة والكرتون يؤخذ معاملهما من بطاقة الصنف ولا يوجد معامل افتراضي لهما.'],
+    ['الصنف الجديد','أدخل رمزاً واسمًا. إذا كانت وحدة الشراء غير الحبة أو الدرزن أدخل معامل التحويل الصريح للصنف الجديد، ثم وافق على إنشاء الصنف في المعاينة.'],
+    ['البونص','يضاف إلى كمية المخزون في مستودع السطر دون إضافته إلى قيمة فاتورة المورد.'],
+    ['العملات','عملة الشراء يجب أن تطابق عملة رأس الفاتورة. العملات المقبولة YER وSAR وUSD وOMR وAED. سعر الصرف يجب أن يكون موثقاً في تاريخ الفاتورة.'],
+    ['الأسعار','سعر الشراء موجب وبعملة الفاتورة. سعر البيع اختياري، وعملته مستقلة.'],
+    ['التكرار','لا تكرر الصنف في المستودع نفسه. يمكن تكرار الصنف في مستودع آخر. رقم فاتورة المورد مطلوب لمنع ترحيلها مرتين.']
+  ];
+  var bytes = xlsxWrite([
+    { name:'أصناف الشراء', rows:[head], header:true, widths:[25,18,18,12,16,15,16,14,14,14,20,25] },
+    { name:'تعليمات', rows:help, header:true, widths:[24,105] }
+  ]);
+  xiDownloadBytes(bytes, 'albait-purchase-import-template.xlsx');
+}
 function purchaseImportView() {
   var rows = PUI ? PUI.rows.map(function (r) {
-    var status = r.errors.length ? 'خطأ' : (r.warnings.length ? 'تحذير / صالح' : (r.isNew ? 'جديد / صالح' : 'تحديث / صالح'));
+    var status = r.errors.length ? 'خطأ' : (r.warnings.length ? 'تحذير / صالح' : (r.isNew ? 'جديد / صالح' : 'مطابق / صالح'));
     var edit = function (field, val, width) { return '<input class="pui-cell" style="width:' + (width || 110) + 'px;min-height:36px" value="' + esc(val) + '" onchange="purchaseImportEditCell(' + r.row + ',\'' + field + '\',this.value)">'; };
-    return '<tr class="' + (r.errors.length ? 'bad-row' : '') + '"><td class="n">' + r.row + '</td><td>' + esc(status) + '</td><td>' + edit('code', r.f.code, 95) + '</td><td>' + edit('name', r.f.name, 150) + '</td><td>' + edit('barcode', r.f.barcode, 120) + '</td><td>' + edit('qty', r.f.qty, 70) + '</td><td>' + edit('unit', r.f.unit, 85) + '</td><td>' + edit('bonus', r.f.bonus, 65) + '</td><td>' + edit('cost', r.f.cost, 90) + '</td><td>' + edit('sale', r.f.sale || '', 90) + '</td><td>' + esc(r.errors.concat(r.warnings).join('؛ ') || '—') + '</td></tr>';
+    return '<tr class="' + (r.errors.length ? 'bad-row' : '') + '"><td class="n">' + r.row + '</td><td>' + esc(status) + '</td><td>' + edit('code', r.f.code, 95) + '</td><td>' + edit('name', r.f.name, 150) + '</td><td>' + edit('barcode', r.f.barcode, 120) + '</td><td>' + edit('qty', r.f.qty, 70) + '</td><td>' + edit('unit', r.f.unit, 85) + '</td><td>' + edit('bonus', r.f.bonus, 65) + '</td><td>' + edit('cost', r.f.cost, 90) + '</td><td>' + edit('costCur', r.f.costCur, 75) + '</td><td>' + edit('sale', r.f.sale || '', 90) + '</td><td>' + edit('saleCur', r.f.saleCur, 75) + '</td><td>' + edit('factor', r.f.factor || '', 75) + '</td><td>' + edit('warehouse', r.f.warehouse || '', 100) + '</td><td>' + esc(r.errors.concat(r.warnings).join('؛ ') || '—') + '</td></tr>';
   }).join('') : '';
-  var counts = PUI ? { valid:PUI.rows.filter(function (r) { return !r.errors.length; }).length, bad:PUI.rows.filter(function (r) { return !!r.errors.length; }).length } : null;
-  return '<div class="card"><h2>استيراد الأصناف والكميات كفاتورة شراء</h2><p class="note">يرتبط هذا الاستيراد بمورد وتاريخ وعملة فاتورة شراء فعلية، ويُرحّل المخزون والذمم عبر محرك المشتريات. لا يتغير شيء قبل زر الترحيل.</p>' +
+  var counts = PUI ? { valid:PUI.rows.filter(function (r) { return !r.errors.length; }).length, bad:PUI.rows.filter(function (r) { return !!r.errors.length; }).length, nw:PUI.rows.filter(function (r) { return r.isNew; }).length } : null;
+  return '<div class="card"><h2>استيراد أصناف ضمن فاتورة شراء</h2><p class="note">يُنشئ هذا المسار فاتورة شراء فعلية عبر محرك المحاسبة. لا يتغير المخزون أو الحسابات أثناء المعاينة. يمكنك توزيع أسطر الفاتورة على مستودعات مختلفة.</p>' +
     '<form id="purchaseImportForm" onsubmit="return purchaseImportCommit(this)"><div class="g purch-top">' +
-    '<label>المورد<input name="p" list="pui-suppliers" required placeholder="اختر المورد أو اكتب اسماً" oninput="supplierBalanceUpdate(this.value)"></label>' + datalist('pui-suppliers', partyList('AP')) +
-    '<span class="note" id="supplierBalance">لا يوجد رصيد مستحق حالياً</span><input id="puiQuickVendor" placeholder="اسم مورد جديد"><button type="button" onclick="addVendorFromPurchase(document.getElementById(\'puiQuickVendor\').value);document.getElementById(\'puiQuickVendor\').value=\'\'">+ إضافة مورد</button>' +
-    '<label>رقم فاتورة المورد<input name="vendorInvoice" placeholder="اختياري"></label><label>التاريخ<input name="d" type="date" required value="' + todayIso() + '"></label>' +
-    '<label>عملة الفاتورة<select name="c">' + curOptions() + '</select></label><label>المستودع<select name="warehouse">' + warehouseOptions('main') + '</select></label>' +
+    '<label>المورد<input name="p" list="pui-suppliers" required value="' + esc(PUI ? PUI.supplier || '' : '') + '" placeholder="اختر المورد أو اكتب اسماً" oninput="supplierBalanceUpdate(this.value)"></label>' + datalist('pui-suppliers', partyList('AP')) +
+    '<label>رقم فاتورة المورد<input name="vendorInvoice" required value="' + esc(PUI ? PUI.vendorInvoice || '' : '') + '" placeholder="رقم فاتورة المورد"></label>' +
+    '<label>التاريخ<input name="d" type="date" required value="' + esc(PUI ? PUI.date : todayIso()) + '"></label>' +
+    '<label>عملة الفاتورة<select name="c">' + curOptions(PUI ? PUI.currency : defaultCur()) + '</select></label><label>المستودع الافتراضي<select name="warehouse">' + warehouseOptions(PUI ? PUI.defaultWarehouse || 'main' : 'main') + '</select></label>' +
     '<label>مطابقة الأصناف<select name="matchMode"' + (PUI ? ' onchange="purchaseImportSetMatchMode(this.value)"' : '') + '><option value="auto"' + (!PUI || PUI.matchMode==='auto' ? ' selected' : '') + '>تلقائي: الرمز ثم الباركود ثم الاسم</option><option value="code"' + (PUI && PUI.matchMode==='code' ? ' selected' : '') + '>الرمز فقط</option><option value="barcode"' + (PUI && PUI.matchMode==='barcode' ? ' selected' : '') + '>الباركود فقط</option><option value="name"' + (PUI && PUI.matchMode==='name' ? ' selected' : '') + '>الاسم فقط</option></select></label></div>' +
     '<div class="g"><label>طريقة السداد<select name="pm"><option value="credit">آجل</option><option value="cash">نقد بالكامل</option><option value="partial" selected>دفعة جزئية</option></select></label>' +
-    '<label>خصم<input name="dis" value="0" inputmode="decimal"></label><label>مصاريف إضافية<input name="ex" value="0" inputmode="decimal"></label><label>المدفوع الآن<input name="pd" value="0" inputmode="decimal"></label>' +
+    '<label>الخصم<input name="dis" value="0" inputmode="decimal"></label><label>مصاريف إضافية<input name="ex" value="0" inputmode="decimal"></label><label>المدفوع الآن<input name="pd" value="0" inputmode="decimal"></label><label>إجمالي الفاتورة النهائي<input name="total" required value="" inputmode="decimal" placeholder="إجمالي بعد الخصم والمصاريف"></label>' +
     (can('master') ? '<label class="sale-price-policy"><span><input type="checkbox" name="updateSale"> اقتراح سعر البيع للأصناف التي لا تحمل سعراً في الملف</span></label><label>هامش الربح %<input name="margin" type="number" min="0" max="90" step="0.5" value="20"></label>' : '') + '</div>' +
-    '<p class="note">سعر البيع الموجود في الملف له الأولوية. عند تفعيل الاقتراح تُسعّر الأصناف التي لا يحمل الملف لها سعراً وفق المتوسط المرجح الفعلي بعد الترحيل، وبصيغة الهامش من سعر البيع.</p>' +
-    '<label class="file-pick">اختر ملف XLSX أو CSV<input type="file" accept=".xlsx,.csv" onchange="purchaseImportPickFile(this)"></label>' +
-    (PUI ? '<p class="note">الملف: ' + esc(PUI.fileName) + ' · الصفوف الصالحة: ' + counts.valid + ' · الصفوف ذات الأخطاء: ' + counts.bad + '</p>' : '') +
-    (PUI ? '<p class="note">يمكنك تعديل الخلايا مباشرة؛ يعاد فحص الصف تلقائياً بعد مغادرة الحقل. الحقول ذات الأخطاء باللون الأحمر. لا يحدث أي ترحيل قبل الاعتماد.</p><div class="table-wrap"><table><thead><tr><th>الصف</th><th>الحالة</th><th>الرمز</th><th>الصنف</th><th>الباركود</th><th>الكمية</th><th>الوحدة</th><th>البونص</th><th>سعر الشراء</th><th>سعر البيع</th><th>الملاحظات</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
-    '<div class="g"><button type="button" onclick="purchaseImportErrorsCsv()" ' + (!PUI || !counts.bad ? 'disabled' : '') + '>تصدير الصفوف الخاطئة CSV</button>' +
-    '<button type="submit" class="p" ' + (!PUI || counts.bad ? 'disabled' : '') + '>اعتماد وترحيل كفاتورة شراء</button><button type="button" onclick="PUI=null;render()">إلغاء المعاينة</button></div></form></div>';
+    '<p class="note">المدفوع النقدي يمر عبر دالة الشراء الحالية، والآجل يسجل ذمة المورد. لا يُقبل سعر صرف مستنتج من يوم آخر.</p>' +
+    '<div class="g"><button type="button" class="p" onclick="purchaseImportTemplate()">تحميل نموذج Excel الرسمي</button><label class="file-pick">اختر ملف XLSX أو CSV<input type="file" accept=".xlsx,.csv" onchange="purchaseImportPickFile(this)"></label></div>' +
+    (PUI ? '<p class="note">الملف: ' + esc(PUI.fileName) + ' · الصالحة: ' + counts.valid + ' · الأخطاء: ' + counts.bad + ' · أصناف جديدة: ' + counts.nw + '</p>' : '') +
+    (PUI ? '<p class="note">عدّل الخلايا قبل الاعتماد. اترك المستودع فارغاً لاستخدام مستودع رأس الفاتورة. معامل التحويل مطلوب للصنف الجديد عند شراء وحدة غير الحبة أو الدرزن.</p><div class="table-wrap"><table><thead><tr><th>الصف</th><th>الحالة</th><th>الرمز</th><th>الصنف</th><th>الباركود</th><th>الكمية</th><th>الوحدة</th><th>البونص</th><th>سعر الشراء</th><th>عملة الشراء</th><th>سعر البيع</th><th>عملة البيع</th><th>المعامل</th><th>المستودع</th><th>الملاحظات</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '') +
+    (PUI && counts.nw ? '<label class="sale-price-policy"><span><input type="checkbox" name="approveNewItems"> أوافق على إنشاء ' + counts.nw + ' صنف جديد بعد مراجعة الرمز والاسم والباركود والوحدة ومعامل التحويل</span></label>' : '') +
+    '<div class="g"><button type="button" onclick="purchaseImportErrorsCsv()" ' + (!PUI || !counts.bad ? 'disabled' : '') + '>تصدير الصفوف الخاطئة CSV</button><button type="submit" class="p" ' + (!PUI || counts.bad ? 'disabled' : '') + '>اعتماد وترحيل كفاتورة شراء</button><button type="button" onclick="PUI=null;render()">إلغاء المعاينة</button></div></form></div>';
 }
 
 /* ---------- سجل الموردين وتوصيات الشراء ---------- */
@@ -2754,8 +3103,9 @@ function purchaseSuggestionsHtml() {
 function vPurchases() {
   if (!can('purchase')) return denied('purchase');
   var rows = setOf('purchase').slice().reverse().map(function (d) {
+    var warehouses = Array.from(new Set((d.lines || []).map(function (l) { return warehouseName(l.warehouse || d.warehouse || 'main'); }))).join('، ') || warehouseName(d.warehouse || 'main');
     return '<tr><td class="n">' + esc(d.id) + '</td><td class="n">' + esc(d.date) + '</td><td>' + esc(d.party) +
-      '</td><td class="n">' + d.currency + ' ' + fmt(d.netMinor, d.currency) + '</td><td class="n">' + fmt(d.totalBase, 'YER') +
+      '</td><td>' + esc(warehouses) + '</td><td class="n">' + d.currency + ' ' + fmt(d.netMinor, d.currency) + '</td><td class="n">' + fmt(d.totalBase, 'YER') +
       '</td><td class="n">' + fmt(d.paidBase, 'YER') + '</td><td class="n">' + fmt(d.restBase, 'YER') + '</td><td class="n">' + esc(d.rate.rate) + '</td></tr>';
   }).join('');
   var rets = setOf('purchase_return').slice().reverse().map(function (d) {
@@ -2788,9 +3138,9 @@ function vPurchases() {
     '<p class="note">المتبقي يصبح ديناً على المحل للمورد. سعر الصرف يُؤخذ من أسعار اليوم المسجلة لهذه العملة. إن لم يوجد سعر لهذا التاريخ تُرفض الفاتورة. الشدة والكرتون يحتاجان عدد الحبات المسجّل للصنف من تفاصيله.</p>' +
     '</form></div>')));
   return purchTabs() + main +
-    '<div class="card"><h2>فواتير الشراء</h2><table><tr><th class="n">رقم</th><th class="n">التاريخ</th><th>المورد</th>' +
+    '<div class="card"><h2>فواتير الشراء</h2><table><tr><th class="n">رقم</th><th class="n">التاريخ</th><th>المورد</th><th>المستودعات</th>' +
     '<th class="n">الإجمالي (عملة الفاتورة)</th><th class="n">الإجمالي يمني</th><th class="n">المدفوع يمني</th><th class="n">المتبقي يمني</th><th class="n">السعر</th></tr>' +
-    (rows || '<tr><td colspan="8" class="note">لا توجد فواتير شراء</td></tr>') + '</table></div>' +
+    (rows || '<tr><td colspan="9" class="note">لا توجد فواتير شراء</td></tr>') + '</table></div>' +
     (can('return') ? '<div class="card"><h2>مرتجع مشتريات</h2>' +
       '<p class="note">المرتجع يخرج الأصناف من المخزون بتكلفتها الأصلية. الجزء المسترد نقداً من المورد يُدخل الصندوق، والباقي يخفّض الدين عليه.</p>' +
       '<form onsubmit="return addPReturn(this)"><div class="g">' +
@@ -2864,7 +3214,12 @@ function addPReturn(f) {
   var lines = readRet();
   return run(function () {
     var origin = setOf('purchase').filter(function(d){ return d.id === f.o.value.trim(); })[0];
-    if (origin) lines.forEach(function(l){ l.warehouse = origin.warehouse || 'main'; });
+    if (origin) lines.forEach(function(l){
+      var candidates = (origin.lines || []).filter(function(x){ return x.item === l.item && x.qty > (x.retQty || 0); });
+      var whs = Array.from(new Set(candidates.map(function(x){ return x.warehouse || origin.warehouse || 'main'; })));
+      if (whs.length === 1) l.warehouse = whs[0];
+      else if (whs.length > 1 && whs.indexOf(l.warehouse) < 0) throw new Error('الصنف ' + l.item + ' موجود في أكثر من مستودع بالفاتورة الأصلية؛ اختر المستودع الصحيح في سطر المرتجع');
+    });
     var r = ERP.purchaseReturn(ctx(), { id: nextId('PRT', 'purchase_return'), origin: f.o.value.trim(), date: f.d.value,
       lines: lines, refund: f.rf.value || '0', by: me().name });
     return r.id;
@@ -2909,10 +3264,12 @@ function fmtSar(yerMinor, date) {
   var v = sarFromYer(yerMinor, date);
   return v === null ? '—' : v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
-function canSeeCost() {
-  // TODO: هذا إخفاء في الواجهة فقط؛ يجب فرض الصلاحية في الخادم عند ربطه.
-  return can('reports');
-}
+/* الأرباح والتكاليف للمالك فقط (قرار معتمد). هذا إخفاء في الواجهة؛ الفرض الحقيقي على الخادم. */
+var COST_ACCOUNTS = ['inventory', 'cogs', 'profit_allocation', 'stocktake_loss'];
+var COST_REPORT_KINDS = ['pl', 'cogs', 'warehouse', 'insights', 'partners'];
+function canSeeCost() { return !!me() && me().role === 'owner'; }
+function repKind() { return COST_REPORT_KINDS.indexOf(REP.kind) >= 0 && !canSeeCost() ? '__denied' : REP.kind; }
+function costDenied() { return '<p class="note">هذا التقرير يتضمن أرباحاً أو تكاليف، ومتاح للمالك فقط.</p>'; }
 function costsShown() { return canSeeCost() && localStorage.getItem('albait-cost-visibility') === '1'; }
 function toggleCostVisibility(v) {
   if (!canSeeCost()) return;
@@ -3983,8 +4340,10 @@ function stockReport() {
   var rows = [];
   (ST.warehouses || []).filter(function (w) { return REP.warehouse === 'all' || REP.warehouse === w.id; }).forEach(function (w) {
     Object.keys(ST.items).forEach(function (k) { var s = warehouseStock(w.id, k); if (!s.qty && !s.value) return;
-      rows.push(rowOf([esc(w.name), esc(ST.items[k].name), s.qty, fmtR(s.value), fmtR(s.qty ? Math.round(s.value / s.qty) : 0)])); });
+      rows.push(canSeeCost() ? rowOf([esc(w.name), esc(ST.items[k].name), s.qty, fmtR(s.value), fmtR(s.qty ? Math.round(s.value / s.qty) : 0)])
+        : rowOf([esc(w.name), esc(ST.items[k].name), s.qty])); });
   });
+  if (!canSeeCost()) return '<p class="note">الرصيد الحالي لكل مستودع (الكميات فقط؛ القيم والتكاليف للمالك).</p>' + tbl(['المستودع', 'الصنف', 'الكمية'], rows);
   return '<p class="note">الرصيد الحالي لكل مستودع. القيمة بالتكلفة التاريخية وفق متوسط تكلفة المستودع.</p>' + tbl(['المستودع', 'الصنف', 'الكمية', 'القيمة ' + rU(), 'متوسط التكلفة'], rows);
 }
 function warehouseReport() {
@@ -4175,7 +4534,7 @@ function cashflowReport() {
 function journalReport() {
   var rows = ST.book.entries.slice().reverse().filter(function (e) { return inR(e.date); }).map(function (e) {
     return '<tr><td class="n">' + esc(e.id) + '</td><td class="n">' + esc(e.date) + '</td><td class="n">' + esc(e.ref) + '</td><td>' +
-      e.lines.map(function (l) {
+      e.lines.filter(function (l) { return canSeeCost() || COST_ACCOUNTS.indexOf(l.account) < 0; }).map(function (l) {
         return (l.side === 'dr' ? 'مدين ' : 'دائن ') + esc(accLabel(l.account)) + ' — ' + fmtR(l.baseMinor) + ' ' + rU() + '' +
           (l.currency !== 'YER' ? ' (' + l.currency + ' ' + fmt(l.amountMinor, l.currency) + ' بسعر ' + esc(l.rate) + ')' : '');
       }).join('<br>') + '</td></tr>';
@@ -4214,7 +4573,8 @@ function vReports() {
   var kinds = REPORTS.map(function (r) { return '<option value="' + r[0] + '"' + (REP.kind === r[0] ? ' selected' : '') + '>' + r[1] + '</option>'; }).join('');
   var curOpts = '<option value="">كل العملات</option>' + ['YER', 'SAR', 'USD', 'OMR', 'AED'].map(function (c) { return '<option' + (REP.cur === c ? ' selected' : '') + '>' + c + '</option>'; }).join('');
   var body = '';
-  switch (REP.kind) {
+  switch (repKind()) {
+    case '__denied': body = costDenied(); break;
     case 'pur': body = periodReport('purchase'); break;
     case 'sal': body = periodReport('sale'); break;
     case 'saletype': body = saleTypeReport(); break;
@@ -4235,7 +4595,7 @@ function vReports() {
     case 'corr': body = correctionsReport(); break;
   }
   var tb = ERP.trialBalance(ST.book);
-  var trial = Object.keys(tb.accounts).sort().map(function (a) {
+  var trial = Object.keys(tb.accounts).sort().filter(function (a) { return canSeeCost() || COST_ACCOUNTS.indexOf(a) < 0; }).map(function (a) {
     var v = tb.accounts[a];
     return rowOf([esc(accLabel(a)), esc(a), fmtR(Math.abs(v)), v >= 0 ? 'مدين' : 'دائن']);
   });
@@ -4349,15 +4709,33 @@ function saveDefaultCur(f) {
   save(); render(); toast('تم حفظ العملة الرسمية: ' + c);
   return false;
 }
+function settingsShortcut(tab, title, desc, icon) {
+  return '<button type="button" class="settings-link" onclick="go(\'' + tab + '\')"><span class="settings-link-icon" aria-hidden="true">' + icon + '</span>' +
+    '<span class="settings-link-copy"><b>' + title + '</b><small>' + desc + '</small></span><span class="settings-link-arrow" aria-hidden="true">←</span></button>';
+}
+function settingsTools() {
+  var admin = '';
+  admin += settingsShortcut('users', 'المستخدمون والصلاحيات', 'إدارة المستخدمين والأدوار وسجل التدقيق', '♙');
+  if (me().role === 'owner') admin += settingsShortcut('backup', 'النسخ الاحتياطي والاستعادة', 'حفظ نسخة من البيانات أو استعادتها بعد الفحص', '▣');
+  var operations = '';
+  if (can('master')) operations += settingsShortcut('excel_import', 'استيراد الأصناف من Excel', 'استيراد الأصناف والكميات مع المعاينة قبل الاعتماد', '⇧');
+  if (can('close')) operations += settingsShortcut('close', 'إقفال الصندوق والجرد', 'مراجعة الأرصدة وإقفال الصندوق وجرده', '▤');
+  if (can('partner_create')) operations += settingsShortcut('partners', 'الشراكات', 'العقود والمساهمات والتسويات', '♧');
+  return '<div class="card settings-hub"><h2>الإدارة وأدوات النظام</h2><p class="note">الشاشات المتخصصة موجودة هنا بدلاً من القائمة الرئيسية. تبقى صلاحيات كل شاشة كما هي.</p>' +
+    (admin ? '<h3>إدارة النظام</h3><div class="settings-links">' + admin + '</div>' : '') +
+    (operations ? '<h3>أدوات التشغيل</h3><div class="settings-links">' + operations + '</div>' : '') +
+    '</div>';
+}
 function vSettings() {
-  return defaultCurCard() + unitsCard() + vShopCard() + '<div class="card"><h2>بيانات الاختبار</h2>' +
+  return settingsTools() + defaultCurCard() + unitsCard() + vShopCard() + '<div class="card"><h2>بيانات الاختبار</h2>' +
     '<p class="note">كل شيء هنا محفوظ في هذا المتصفح فقط. لا علاقة له بالنظام الحي.</p>' +
     '<div class="g"><button onclick="seedData()">تحميل بيانات تجريبية وهمية</button>' +
     '<button class="x" onclick="resetData()">مسح كل بيانات الاختبار</button></div>' +
-    '<p class="note">البيانات التجريبية تستخدم أسعاراً وهمية مصدرها TEST-SEED، ويجب مسحها قبل أي اختبار حقيقي. النسخ الاحتياطي والاستعادة في تبويب «النسخ الاحتياطي».</p></div>';
+    '<p class="note">البيانات التجريبية تستخدم أسعاراً وهمية مصدرها TEST-SEED، ويجب مسحها قبل أي اختبار حقيقي.</p></div>';
 }
 function seedData() {
   if (!confirm('ستُستبدل بيانات الاختبار الحالية ببيانات تجريبية وهمية. متابعة؟')) return;
+  if (!guardReplace('تحميل البيانات التجريبية')) return;
   var old = ST;
   try {
     ST = fresh();
@@ -4369,15 +4747,19 @@ function seedData() {
     ST.rates.push({ currency: 'SAR', date: '2026-12-05', rate: '410', source: 'TEST-SEED' });
     ERP.sale(ctx(), { id: 'SAL-0001', date: '2026-12-05', party: 'زبون تجريبي', currency: 'YER', saleType: 'credit', lines: [{ item: 'A', qty: 1, unitPrice: '12300' }], paid: '0' });   // البيع بالمحلي: 30 ريال × 410
     audit('تحميل بيانات تجريبية', '', 'معتمدة');
-    save();
+    if (!save()) throw new Error('تعذّر حفظ البيانات التجريبية، ولم يُستبدل شيء');
   } catch (e) {
-    ST = old; toast('تعذّر تحميل البيانات التجريبية: ' + e.message, true); render(); return;
+    revertTo(old); toast('تعذّر تحميل البيانات التجريبية: ' + e.message, true); render(); return;
   }
   TAB = 'reports'; render(); toast('تم تحميل البيانات التجريبية');
 }
 function resetData() {
   if (!confirm('سيُمسح كل ما في بيانات الاختبار على هذا المتصفح. متابعة؟')) return;
-  ST = fresh(); save(); render(); toast('تم مسح بيانات الاختبار');
+  if (!guardReplace('مسح البيانات')) return;
+  var old = ST;
+  ST = fresh();
+  if (!save()) { revertTo(old); render(); toast('لم يُمسح شيء، لأن الحفظ فشل', true); return; }
+  render(); toast('تم مسح بيانات الاختبار');
 }
 /* ---------- النسخ الاحتياطي والاستعادة ---------- */
 /* النسخة ملف JSON: غلاف فيه التنسيق وإصدار التنسيق وإصدار التطبيق وتاريخ الإنشاء وفهرس الأعداد وبصمة SHA-256 للمحتوى،
@@ -4448,7 +4830,7 @@ function bkParse(text) {
   });
 }
 /* حفظ السجل دون أن يُسقط الشاشة إن تعذّر التخزين: البيانات السابقة تبقى كما هي في هذه الحالة */
-function bkPersist() { try { save(); return true; } catch (e) { return false; } }
+function bkPersist() { return save() === true; }
 function bkErr(msg) { var e = new Error(msg); e.bk = true; return e; }
 function bkIsInt(v) { return Number.isInteger(v) && v >= 0; }
 function bkStamp(d) {
@@ -4554,6 +4936,7 @@ function bkValidate(S) {
 
 /* يبني نص النسخة من الحالة الحالية، ثم يعيد فحصه قبل السماح بتنزيله. */
 function bkBuild() {
+  if (DATA.blocked) throw bkErr('البيانات الحالية غير موثوقة لأن قراءة التخزين تعذّرت، ولا يمكن إنشاء نسخة منها');
   var data = ST;
   var body = bkStringify(data);
   var file = {
@@ -4690,8 +5073,14 @@ function bkRestoreNow() {
   };
   var safety;
   try {
-    safety = bkBuild();
-    bkDownload(safety.text, 'albait-backup-before-restore-' + bkStamp(new Date()) + '.json');
+    if (DATA.blocked) {
+      if (DATA.raw === null) throw bkErr('لا يوجد نص أصلي محفوظ لعمل نسخة أمان منه');
+      safety = { text: DATA.raw, checksum: sha256Hex(DATA.raw) };
+      bkDownload(safety.text, 'albait-raw-damaged-before-restore-' + bkStamp(new Date()) + '.txt');
+    } else {
+      safety = bkBuild();
+      bkDownload(safety.text, 'albait-backup-before-restore-' + bkStamp(new Date()) + '.json');
+    }
   } catch (e) { return failWith('تعذّر حفظ نسخة أمان للبيانات الحالية، فأُلغيت الاستعادة: ' + (e.message || e)); }
 
   var prevRaw = localStorage.getItem(KEY), newRaw;
@@ -4704,6 +5093,7 @@ function bkRestoreNow() {
     return failWith('تعذّر كتابة البيانات المستعادة (' + (e.message || e) + ')، واستُعيدت البيانات السابقة');
   }
   ST = normalize(bkParse(newRaw));
+  DATA.blocked = false; DATA.reason = ''; DATA.raw = null; DATA.dirty = false; DATA.error = ''; hideDataBanner();
   audit('استعادة نسخة احتياطية', p.name, 'معتمدة', { detail: 'نسخة بتاريخ ' + (p.res.meta.createdAt || 'غير معروف') + '؛ نسخة الأمان للبيانات السابقة: ' + safety.checksum.slice(0, 16) });
   bkPersist();
   BK_LAST = { ok: true, title: 'تمت الاستعادة بنجاح', lines: [
@@ -4844,6 +5234,7 @@ function xiZipIndex(u8) {
   }
   return files;
 }
+var XI_MAX_UNPACKED = 64 * 1024 * 1024; // حد الحجم بعد فك الضغط لكل مدخل في ملف Excel
 async function xiZipRead(u8, files, name) {
   var f = files[name];
   if (!f) return null;
@@ -4857,7 +5248,7 @@ async function xiZipRead(u8, files, name) {
   var ds = new DecompressionStream('deflate-raw'), w = ds.writable.getWriter();
   w.write(data).catch(function () {}); w.close().catch(function () {});
   var reader = ds.readable.getReader(), chunks = [], total = 0;
-  for (;;) { var r = await reader.read(); if (r.done) break; chunks.push(r.value); total += r.value.length; }
+  for (;;) { var r = await reader.read(); if (r.done) break; total += r.value.length; if (total > XI_MAX_UNPACKED) { reader.cancel().catch(function () {}); throw bkErr('ملف Excel يتوسع بحجم أكبر من المسموح، والملف قد يكون مضغوطاً بشكل مريب'); } chunks.push(r.value); }
   var out = new Uint8Array(total), pos = 0;
   chunks.forEach(function (c) { out.set(c, pos); pos += c.length; });
   return out;
@@ -5256,9 +5647,21 @@ var VIEWS = { dashboard: vDash, warehouses: vWarehouses, items: vItems, purchase
 function render() {
   var vis = TABS.filter(function (t) { return t[0] === 'backup' ? me().role === 'owner' : (!t[2] || can(t[2]) || t[0] === 'users'); });
   if (!vis.some(function (t) { return t[0] === TAB; })) TAB = 'dashboard';
-  $('#nav').innerHTML = vis.map(function (t) {
-    return (NAV_GROUPS[t[0]] ? '<div class="grp">' + NAV_GROUPS[t[0]] + '</div>' : '') +
-      '<button class="' + (TAB === t[0] ? 'p' : '') + '"' + (TAB === t[0] ? ' aria-current="page"' : '') + ' onclick="go(\'' + t[0] + '\')">' + ico(t[0]) + '<span>' + t[1] + '</span></button>';
+  var primary = vis.filter(function (t) { return PRIMARY_TABS.indexOf(t[0]) >= 0; });
+  var settingsPages = ['excel_import', 'close', 'partners', 'users', 'backup'];
+  var navActive = TAB === 'settings' || settingsPages.indexOf(TAB) >= 0 ? 'settings' : TAB;
+  var navByKey = {};
+  primary.forEach(function (t) { navByKey[t[0]] = t; });
+  function navButton(t, active) {
+    return '<button type="button" class="nav-link' + (active ? ' p' : '') + '"' + (active ? ' aria-current="page"' : '') + ' onclick="go(\'' + t[0] + '\')">' + ico(t[0]) + '<span>' + t[1] + '</span></button>';
+  }
+  $('#nav').innerHTML = NAV_SECTIONS.map(function (section) {
+    var available = section.tabs.map(function (key) { return navByKey[key]; }).filter(Boolean);
+    if (!available.length) return '';
+    if (available.length === 1) return '<div class="nav-single">' + navButton(available[0], navActive === available[0][0]) + '</div>';
+    var active = available.some(function (t) { return t[0] === navActive; });
+    return '<details class="nav-group"' + (active ? ' open' : '') + '><summary' + (active ? ' class="is-active"' : '') + '>' + ico(section.icon) + '<span>' + section.label + '</span><i aria-hidden="true"></i></summary><div class="nav-sub">' +
+      available.map(function (t) { return navButton(t, navActive === t[0]); }).join('') + '</div></details>';
   }).join('');
   var title = TABS.filter(function (t) { return t[0] === TAB; })[0][1];
   $('#main').innerHTML = (TAB === 'dashboard' ? '' : '<h1>' + title + '</h1>') + VIEWS[TAB]();
@@ -5372,14 +5775,16 @@ function quickMenu() {
 }
 document.addEventListener('click', function (e) { var m = document.querySelector('.menu'); if (m && !e.target.closest('.qa')) m.remove(); else if (m && e.target.closest('.menu button')) m.remove(); });
 function go(t) { TAB = t; render(); window.scrollTo(0, 0); }
-window.addEventListener('DOMContentLoaded', function () { ST = load(); render(); });
+window.addEventListener('DOMContentLoaded', function () { ST = load(); render(); if (DATA.blocked) showDataBanner('blocked'); });
+window.addEventListener('beforeunload', function (e) { if (DATA.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 
 /* ================= إضافة: المعاينة الحية والطباعة وحفظ PDF =================
    إضافة فقط: لا تغيّر أي دالة أصلية، بل تغلّف عرض التقارير والمبيعات والمشتريات. */
 var PV = { open: false, kind: 'report', docId: '', type: '' };
 function pvReportBody() {
-  switch (REP.kind) {
+  switch (repKind()) {
+    case '__denied': return costDenied();
     case 'pur': return periodReport('purchase');
     case 'sal': return periodReport('sale');
     case 'saletype': return saleTypeReport();

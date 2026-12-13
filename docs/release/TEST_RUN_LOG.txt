@@ -1,0 +1,32 @@
+سجل تشغيل الاختبارات — 2026-12-13T18:45:56.994822+00:00
+Node v22.23.5
+
+[PASS] app/tests/backup-ui.test.js (exit=0) :: 29 passed, 0 failed
+[PASS] app/tests/barcode.test.js (exit=0) :: 22 passed, 0 failed
+[PASS] app/tests/camera-scanner.test.js (exit=0) :: PASS camera scanner guards, readiness, result dispatch, and stream cleanup
+[PASS] app/tests/cash-owner-transfer.test.js (exit=0) :: 6 passed, 0 failed
+[PASS] app/tests/currency.test.js (exit=0) :: 6 passed, 0 failed
+[PASS] app/tests/data-safety.test.js (exit=0) :: 15 passed, 0 failed
+[PASS] app/tests/excel-import.test.js (exit=0) :: 30 passed, 0 failed
+[PASS] app/tests/inventory-insights.test.js (exit=0) :: 5 passed, 0 failed
+[PASS] app/tests/navigation.test.js (exit=0) :: PASS settings shortcuts preserve owner, manager and accountant visibility
+[PASS] app/tests/owner-cost-only.test.js (exit=0) :: 7 passed, 0 failed
+[PASS] app/tests/pos-purchase-pro.test.js (exit=0) :: 34 passed, 0 failed
+[PASS] app/tests/purchase-import-template.test.js (exit=0) :: PASS external XLSX fixture, generated official template, corrupt file, and missing columns checks
+[PASS] app/tests/purchase.test.js (exit=0) :: 12 passed, 0 failed
+[PASS] app/tests/reports-view.test.js (exit=0) :: 5 passed, 0 failed
+[PASS] app/tests/sales-currency.test.js (exit=0) :: 7 passed, 0 failed
+[PASS] app/tests/stocktake.test.js (exit=0) :: 7 passed, 0 failed
+[PASS] app/tests/units.test.js (exit=0) :: 10 passed, 0 failed
+[PASS] app/tests/vendor-procurement.test.js (exit=0) :: 5 passed, 0 failed
+[PASS] app/tests/warehouse-requests.test.js (exit=0) :: 5 passed, 0 failed
+[PASS] app/tests/xlsx-zip-guard.test.js (exit=0) :: PASS xlsx zip-bomb guard: 2 passed, 0 failed
+[PASS] core/tests/erp-core.test.js (exit=0) :: ALL ERP CORE CHECKS PASSED (56 incl. invoice types)
+[PASS] core/tests/scenarios.test.js (exit=0) :: 19 passed, 0 failed
+[PASS] core/tests/warehouse.test.js (exit=0) :: PASS purchase return from one of multiple receiving warehouses is routed correctly
+[PASS] server/tests/backup.test.js (exit=0) :: 23 backup checks passed
+[PASS] server/tests/receipts-backup.test.js (exit=0) :: 3 receipts/backup checks passed
+[PASS] server/tests/server.test.js (exit=0) :: ALL SERVER CHECKS PASSED (32)
+
+الملفات: 26 | الناجحة: 26 | الفاشلة: 0
+غير منفّذ: اختبارات المتصفح E2E (19 ملفاً) — Chromium غير متوفر في بيئة التنفيذ.
