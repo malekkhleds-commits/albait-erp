@@ -2118,96 +2118,139 @@ function addItem(f) {
 }
 function scanInto(sel) {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-    toast('يلزم فتح النظام عبر HTTPS أو localhost مع السماح باستخدام الكاميرا.', true); return;
+    toast('يلزم فتح النظام عبر HTTPS أو localhost مع السماح باستخدام الكاميرا.', true);
+    return;
   }
   if (!('BarcodeDetector' in window)) {
-    toast('هذا المتصفح لا يدعم قراءة الباركود بالكاميرا. استخدم Chrome أو أدخل الرمز يدوياً.', true); return;
+    toast('هذا المتصفح لا يدعم قراءة الباركود بالكاميرا. استخدم قارئ USB/بلوتوث أو أدخل الرمز يدوياً.', true);
+    return;
   }
-  var detector;
-  try {
-    var supported = BarcodeDetector.getSupportedFormats ? BarcodeDetector.getSupportedFormats() : null;
-    var wanted = ['ean_13', 'ean_8', 'code_128', 'qr_code'];
-    var formats = supported ? wanted.filter(function (f) { return supported.indexOf(f) >= 0; }) : wanted;
+
+  var wanted = ['ean_13', 'ean_8', 'code_128', 'qr_code'];
+
+  Promise.resolve().then(function () {
+    if (typeof BarcodeDetector.getSupportedFormats === 'function') {
+      return BarcodeDetector.getSupportedFormats();
+    }
+    return null;
+  }).then(function (supported) {
+    var formats = Array.isArray(supported)
+      ? wanted.filter(function (f) { return supported.indexOf(f) >= 0; })
+      : wanted;
     if (!formats.length) throw new Error('لا توجد صيغ باركود مدعومة');
-    detector = new BarcodeDetector({ formats: formats });
-  } catch (e) {
-    toast('تعذّر تهيئة قارئ الباركود في هذا المتصفح.', true); return;
-  }
-  navigator.mediaDevices.getUserMedia({
-    audio: false,
-    video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
-  }).then(function (stream) {
-    var v = document.createElement('video'), box = document.createElement('div');
-    var closed = false, busy = false, started = false, timer = null;
-    v.setAttribute('playsinline', '');
-    v.setAttribute('autoplay', '');
-    v.muted = true;
-    v.srcObject = stream;
-    v.style.cssText = 'display:block;width:100%;max-height:72vh;object-fit:contain;background:#111;border-radius:12px';
-    box.className = 'card';
-    box.style.cssText = 'position:fixed;inset:10px;z-index:9999;display:flex;flex-direction:column;gap:12px;align-items:stretch;justify-content:center;background:#fff;padding:14px;overflow:auto';
-    var title = document.createElement('strong');
-    title.textContent = 'وجّه الكاميرا نحو الباركود';
-    var hint = document.createElement('div');
-    hint.textContent = 'ثبّت الرمز داخل إطار الكاميرا. سيتم إغلاق الماسح تلقائياً بعد القراءة.';
-    var close = document.createElement('button');
-    close.type = 'button'; close.textContent = 'إغلاق الكاميرا';
-    box.appendChild(title); box.appendChild(hint); box.appendChild(v); box.appendChild(close);
-    document.body.appendChild(box);
-    function end() {
-      if (closed) return;
-      closed = true;
-      if (timer !== null) clearTimeout(timer);
-      stream.getTracks().forEach(function (track) { track.stop(); });
-      try { v.pause(); } catch (_) {}
-      v.srcObject = null;
-      if (box.parentNode) box.parentNode.removeChild(box);
-    }
-    close.onclick = end;
-    v.onloadedmetadata = function () {
-      if (started || closed) return;
-      started = true;
-      v.play().then(function () { loop(); }).catch(function () {
-        end(); toast('تعذّر تشغيل بث الكاميرا. تحقق من أذونات المتصفح.', true);
-      });
-    };
-    function loop() {
-      if (closed || document.hidden) {
-        if (!closed) timer = setTimeout(loop, 300);
-        return;
+    return new BarcodeDetector({ formats: formats });
+  }).then(function (detector) {
+    return navigator.mediaDevices.getUserMedia({
+      audio: false,
+      video: {
+        facingMode: { ideal: 'environment' },
+        width: { ideal: 1280 },
+        height: { ideal: 720 }
       }
-      if (busy || v.readyState < 2 || !v.videoWidth || !v.videoHeight) {
-        timer = setTimeout(loop, 180); return;
-      }
-      busy = true;
-      Promise.resolve(detector.detect(v)).then(function (codes) {
+    }).then(function (stream) {
+      var v = document.createElement('video');
+      var box = document.createElement('div');
+      var closed = false, busy = false, started = false, timer = null;
+
+      v.setAttribute('playsinline', '');
+      v.setAttribute('autoplay', '');
+      v.muted = true;
+      v.srcObject = stream;
+      v.style.cssText = 'display:block;width:100%;max-height:72vh;object-fit:contain;background:#111;border-radius:12px';
+
+      box.className = 'card';
+      box.style.cssText = 'position:fixed;inset:10px;z-index:9999;display:flex;flex-direction:column;gap:12px;align-items:stretch;justify-content:center;background:#fff;padding:14px;overflow:auto';
+
+      var title = document.createElement('strong');
+      title.textContent = 'وجّه الكاميرا نحو الباركود أو QR';
+
+      var hint = document.createElement('div');
+      hint.textContent = 'ثبّت الرمز داخل إطار الكاميرا. سيتم إغلاق الماسح تلقائياً بعد القراءة.';
+
+      var close = document.createElement('button');
+      close.type = 'button';
+      close.textContent = 'إغلاق الكاميرا';
+
+      box.appendChild(title);
+      box.appendChild(hint);
+      box.appendChild(v);
+      box.appendChild(close);
+      document.body.appendChild(box);
+
+      function end() {
         if (closed) return;
-        var value = codes && codes.length ? String(codes[0].rawValue || '').trim() : '';
-        if (value) {
-          var el = document.querySelector(sel);
-          if (el) {
-            el.value = value;
-            el.dispatchEvent(new Event('input', { bubbles: true }));
-            el.dispatchEvent(new Event('change', { bubbles: true }));
-          }
+        closed = true;
+        if (timer !== null) clearTimeout(timer);
+        stream.getTracks().forEach(function (track) { track.stop(); });
+        try { v.pause(); } catch (_) {}
+        v.srcObject = null;
+        if (box.parentNode) box.parentNode.removeChild(box);
+      }
+
+      close.onclick = end;
+
+      v.onloadedmetadata = function () {
+        if (started || closed) return;
+        started = true;
+        v.play().then(function () {
+          loop();
+        }).catch(function () {
           end();
-          toast('تمت قراءة الباركود: ' + value);
-          if (sel === '#saleBc') lookupBc(value);
-          else if (sel === '#purchBc') purchBarcodeAdd(value);
+          toast('تعذّر تشغيل بث الكاميرا. تحقق من أذونات المتصفح.', true);
+        });
+      };
+
+      function loop() {
+        if (closed || document.hidden) {
+          if (!closed) timer = setTimeout(loop, 300);
+          return;
         }
-      }).catch(function () {
-        // تستمر المحاولة؛ فالإطارات غير الواضحة لا ينبغي أن توقف الماسح.
-      }).then(function () {
-        busy = false;
-        if (!closed) timer = setTimeout(loop, 180);
-      });
-    }
-    // بعض المتصفحات تطلق metadata قبل أن يصبح الفيديو قابلاً للقراءة.
-    if (v.readyState >= 1) v.onloadedmetadata();
+        if (busy || v.readyState < 2 || !v.videoWidth || !v.videoHeight) {
+          timer = setTimeout(loop, 180);
+          return;
+        }
+
+        busy = true;
+        Promise.resolve(detector.detect(v)).then(function (codes) {
+          if (closed) return;
+          var value = codes && codes.length
+            ? String(codes[0].rawValue || '').trim()
+            : '';
+
+          if (value) {
+            var el = document.querySelector(sel);
+            if (el) {
+              el.value = value;
+              el.dispatchEvent(new Event('input', { bubbles: true }));
+              el.dispatchEvent(new Event('change', { bubbles: true }));
+            }
+            end();
+            toast('تمت قراءة الرمز: ' + value);
+            if (sel === '#saleBc') lookupBc(value);
+            else if (sel === '#purchBc') purchBarcodeAdd(value);
+            else if (sel === '#itemBcIn') {
+              var itemInput = document.querySelector(sel);
+              if (itemInput) itemInput.focus();
+            }
+          }
+        }).catch(function () {
+          // تجاهل الإطار غير الواضح ومواصلة المسح.
+        }).then(function () {
+          busy = false;
+          if (!closed) timer = setTimeout(loop, 180);
+        });
+      }
+
+      if (v.readyState >= 1) v.onloadedmetadata();
+    });
   }).catch(function (err) {
-    var message = err && err.name === 'NotAllowedError' ? 'لم تسمح للمتصفح باستخدام الكاميرا.' :
-      err && err.name === 'NotFoundError' ? 'لم يتم العثور على كاميرا في الجهاز.' :
-      'تعذّر الوصول إلى الكاميرا. تحقق من الأذونات وعدم استخدام الكاميرا في تطبيق آخر.';
+    var message = err && err.name === 'NotAllowedError'
+      ? 'لم تسمح للمتصفح باستخدام الكاميرا.'
+      : err && err.name === 'NotFoundError'
+        ? 'لم يتم العثور على كاميرا في الجهاز.'
+        : err && err.name === 'NotReadableError'
+          ? 'الكاميرا مستخدمة حالياً من تطبيق آخر.'
+          : 'تعذّرت تهيئة قارئ الباركود أو الوصول إلى الكاميرا. تحقق من دعم المتصفح والأذونات.';
     toast(message, true);
   });
 }
