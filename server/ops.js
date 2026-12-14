@@ -2,7 +2,7 @@
 // عمليات الأعمال. كل عملية تأخذ الحالة (S) وتعيد النتيجة. النواة ترمي خطأ ERP_RULE عند المخالفة.
 const { ERP } = require('./store.js');
 
-const ctx = (S) => ({ book: S.book, stock: S.stock, ledger: S.ledger, rates: S.rates });
+const ctx = (S) => ({ book: S.book, stock: S.stock, ledger: S.ledger, rates: S.rates, warehouseStocks: S.warehouseStocks });
 function nextId(S, prefix, type) {
   const n = S.book.docs.filter((d) => d.type === type).length + 1;
   return prefix + '-' + String(n).padStart(4, '0');
@@ -23,6 +23,167 @@ function str(v, name) {
 }
 
 const OPS = {
+  'request.supply': { perm: 'warehouse', fn(S, b, u) {
+    const item = str(b.item, 'الصنف');
+    if (!S.items[item]) rule('الصنف غير موجود');
+    const qty = b.qty;
+    if (!Number.isInteger(qty) || qty <= 0) rule('الكمية يجب أن تكون عدداً صحيحاً أكبر من صفر');
+    const from = str(b.from, 'المستودع المصدر');
+    const to = str(b.to, 'المستودع الهدف');
+    if (from === to) rule('لا يمكن أن يكون المستودع المصدر والهدف واحداً');
+    for (const wid of [from, to]) {
+      const w = S.warehouses.find((x) => x.id === wid);
+      if (!w) rule('المستودع غير موجود: ' + wid);
+      if (!w.active) rule('المستودع غير نشط: ' + wid);
+    }
+    const now = new Date().toISOString();
+    const id = 'REQ-' + String(S.warehouseRequests.length + 1).padStart(4, '0');
+    const date = b.date || now.slice(0, 10);
+    S.warehouseRequests.push({ id, date, item, qty, from, to, status: 'pending',
+      requestedBy: u.name, requestedAt: now,
+      history: [{ status: 'pending', by: u.name, at: now, note: '' }] });
+    return { id, status: 'pending' };
+  } },
+  'request.approve': { perm: 'warehouse', fn(S, b, u) {
+    const id = str(b.id, 'رقم الطلب');
+    const q = S.warehouseRequests.find((x) => x.id === id);
+    if (!q) rule('الطلب غير موجود');
+    if (q.status !== 'pending') rule('لا يمكن اعتماد طلب حالته: ' + q.status);
+    const now = new Date().toISOString();
+    q.status = 'approved';
+    q.approvedBy = u.name;
+    q.approvedAt = now;
+    q.history.push({ status: 'approved', by: u.name, at: now, note: str(b.note || 'معتمد', 'الملاحظة') });
+    return { id, status: 'approved' };
+  } },
+  'request.dispatch': { perm: 'warehouse', fn(S, b, u) {
+    const id = str(b.id, 'رقم الطلب');
+    const q = S.warehouseRequests.find((x) => x.id === id);
+    if (!q) rule('الطلب غير موجود');
+    if (q.status !== 'approved') rule('لا يمكن صرف طلب حالته: ' + q.status);
+    const src = S.warehouseStocks[q.from];
+    if (!src) rule('مستودع المصدر غير موجود: ' + q.from);
+    const cost = ERP.issue(src, q.item, q.qty);
+    const now = new Date().toISOString();
+    const tid = 'TR-' + String(S.transfers.length + 1).padStart(4, '0');
+    S.transfers.push({ id: tid, requestId: q.id, date: q.date, item: q.item, qty: q.qty,
+      from: q.from, to: q.to, costBase: cost, status: 'in_transit', by: u.name, at: now });
+    q.status = 'dispatched';
+    q.dispatchedBy = u.name;
+    q.dispatchedAt = now;
+    q.costBase = cost;
+    q.history.push({ status: 'dispatched', by: u.name, at: now, note: '' });
+    return { id, status: 'dispatched', transferId: tid };
+  } },
+  'request.receive': { perm: 'warehouse', fn(S, b, u) {
+    const id = str(b.id, 'رقم الطلب');
+    const q = S.warehouseRequests.find((x) => x.id === id);
+    if (!q) rule('الطلب غير موجود');
+    if (q.status !== 'dispatched') rule('لا يمكن استلام طلب حالته: ' + q.status);
+    const recv = b.receivedQty;
+    if (!Number.isInteger(recv) || recv < 0) rule('الكمية المستلمة يجب أن تكون عدداً صحيحاً غير سالب');
+    if (recv > q.qty) rule('الكمية المستلمة لا يمكن أن تتجاوز المرسلة (' + q.qty + ')');
+    const dest = S.warehouseStocks[q.to];
+    if (!dest) rule('مستودع الهدف غير موجود: ' + q.to);
+    const cost = Math.round((q.costBase * recv) / q.qty);
+    if (recv > 0) ERP.receive(dest, q.item, recv, cost);
+    const now = new Date().toISOString();
+    const shortage = q.qty - recv;
+    q.status = 'received';
+    q.receivedBy = u.name;
+    q.receivedAt = now;
+    q.receivedQty = recv;
+    q.history.push({ status: 'received', by: u.name, at: now, note: shortage > 0 ? 'نقص: ' + shortage : '' });
+    const t = S.transfers.find((x) => x.requestId === q.id);
+    if (t) t.status = 'received';
+    return { id, status: 'received', receivedQty: recv, shortage };
+  } },
+  'transfer.direct': { perm: 'warehouse', fn(S, b, u) {
+    const item = str(b.item, 'الصنف');
+    if (!S.items[item]) rule('الصنف غير موجود');
+    const qty = b.qty;
+    if (!Number.isInteger(qty) || qty <= 0) rule('الكمية يجب أن تكون عدداً صحيحاً أكبر من صفر');
+    const from = str(b.from, 'المستودع المصدر');
+    const to = str(b.to, 'المستودع الهدف');
+    if (from === to) rule('لا يمكن أن يكون المستودع المصدر والهدف واحداً');
+    for (const wid of [from, to]) {
+      const w = S.warehouses.find((x) => x.id === wid);
+      if (!w) rule('المستودع غير موجود: ' + wid);
+      if (!w.active) rule('المستودع غير نشط: ' + wid);
+    }
+    const src = S.warehouseStocks[from];
+    const dest = S.warehouseStocks[to];
+    const cost = ERP.issue(src, item, qty);
+    ERP.receive(dest, item, qty, cost);
+    const now = new Date().toISOString();
+    const tid = 'TR-' + String(S.transfers.length + 1).padStart(4, '0');
+    const date = b.date || now.slice(0, 10);
+    S.transfers.push({ id: tid, requestId: null, date, item, qty, from, to,
+      costBase: cost, status: 'received', by: u.name, at: now });
+    return { id: tid, status: 'received' };
+  } },
+  'stocktake.create': { perm: 'stocktake', fn(S, b, u) {
+    const wh = str(b.warehouse, 'المستودع');
+    const w = S.warehouses.find((x) => x.id === wh);
+    if (!w) rule('المستودع غير موجود');
+    if (!w.active) rule('المستودع غير نشط');
+    if (!Array.isArray(b.lines) || b.lines.length === 0) rule('الجرد يحتاج سطراً واحداً على الأقل');
+    const seen = new Set();
+    const lines = b.lines.map((l) => {
+      const item = str(l.item, 'الصنف');
+      if (seen.has(item)) rule('صنف مكرر في الجرد: ' + item);
+      seen.add(item);
+      if (!S.items[item]) rule('الصنف غير موجود: ' + item);
+      if (!Number.isInteger(l.counted) || l.counted < 0) rule('الكمية المعدودة يجب أن تكون عدداً صحيحاً غير سالب');
+      const cur = (S.warehouseStocks[wh] || {})[item];
+      return { item, expected: cur ? cur.qty : 0, counted: l.counted };
+    });
+    const needsReview = lines.some((l) => l.expected === 0 && l.counted > 0);
+    const now = new Date().toISOString();
+    const id = 'STK-' + String(S.stocktakes.length + 1).padStart(4, '0');
+    const status = needsReview ? 'review' : 'pending';
+    S.stocktakes.push({ id, date: b.date || now.slice(0, 10), warehouse: wh, note: b.note ? String(b.note).trim() : '',
+      status, by: u.name, createdAt: now, approvedBy: '', approvedAt: '', entry: null, gainBase: 0, lossBase: 0, reviewItems: lines.filter((l) => l.expected === 0 && l.counted > 0).map((l) => l.item), lines });
+    return { id, status };
+  } },
+  'stocktake.approve': { perm: 'stocktake_approve', fn(S, b, u) {
+    const id = str(b.id, 'رقم الجرد');
+    const s = S.stocktakes.find((x) => x.id === id);
+    if (!s) rule('الجرد غير موجود');
+    if (s.status === 'review') rule('الجرد معلّق للمراجعة المحاسبية. زيادة لصنف رصيده صفر: ' + s.lines.filter((l) => l.expected === 0 && l.counted > 0).map((l) => l.item).join('، ') + '. لا يُعتمد قبل تحديد السياسة المحاسبية');
+    if (s.status !== 'pending') rule('لا يمكن اعتماد جرد حالته: ' + s.status);
+    const diffLines = s.lines.filter((l) => l.counted !== l.expected).length;
+    if (diffLines > 0) rule('الجرد يحتوي ' + diffLines + ' سطراً به فرق، ولا يُعتمد قبل مراجعته');
+    s.status = 'approved';
+    s.approvedBy = u.name;
+    s.approvedAt = new Date().toISOString();
+    return { id, status: 'approved' };
+  } },
+  'stocktake.setCost': { perm: 'stocktake_approve', fn(S, b, u) {
+    const id = str(b.id, 'رقم الجرد');
+    const item = str(b.item, 'الصنف');
+    const s = S.stocktakes.find((x) => x.id === id);
+    if (!s) rule('الجرد غير موجود');
+    if (s.status !== 'review') rule('تُدخل التكلفة فقط للجرد المعلّق للمراجعة، وحالته: ' + s.status);
+    if (!s.lines.some((l) => l.item === item && l.expected === 0 && l.counted > 0)) rule('الصنف ليس من أصناف المراجعة في هذا الجرد: ' + item);
+    const line = s.lines.find((l) => l.item === item);
+    if (!line) rule('الصنف غير موجود في أسطر الجرد: ' + item);
+    if (line.unitCost != null) rule('التكلفة سبق إدخالها، ولا تُعدَّل بعد الحفظ');
+    const cost = b.unitCost;
+    if (!Number.isInteger(cost) || cost < 0) rule('التكلفة يجب أن تكون عدداً صحيحاً غير سالب');
+    if (cost === 0) rule('تكلفة الوحدة لا يمكن أن تكون صفراً لصنف زيادته مرصودة');
+    line.unitCost = cost;
+    return { id, item, status: s.status };
+  } },
+  'warehouse.add': { perm: 'warehouse', fn(S, b, u) {
+    const id = str(b.code, 'رمز المستودع');
+    const name = str(b.name, 'اسم المستودع');
+    if (S.warehouses.some((w) => w.id === id)) rule('الرمز مستخدم لمستودع آخر');
+    const location = b.location ? String(b.location).trim() : '';
+    S.warehouses.push({ id, name, location, active: true, createdAt: new Date().toISOString(), createdBy: u.name });
+    S.warehouseStocks[id] = {};
+    return { id, name };
+  } },
   'rate.add': { perm: 'rates', fn(S, b) {
     const cur = str(b.currency, 'العملة');
     const d = str(b.date, 'التاريخ');
