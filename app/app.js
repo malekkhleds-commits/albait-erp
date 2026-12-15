@@ -300,7 +300,7 @@ function addLine(withStock) { $('#lines').insertAdjacentHTML('beforeend', lineRo
 function addRet() { $('#rlines').insertAdjacentHTML('beforeend', retRow()); }
 function accLabel(a) {
   var map = { inventory: 'المخزون', revenue: 'إيرادات المبيعات', sales_returns: 'مردودات المبيعات', cogs: 'تكلفة البضاعة المباعة',
-    'fx.gain': 'أرباح فروق الصرف', 'fx.loss': 'خسائر فروق الصرف', profit_allocation: 'تخصيص أرباح الشركاء', stocktake_gain: 'زيادة مخزون من الجرد', stocktake_loss: 'عجز مخزون من الجرد' };
+    'fx.gain': 'أرباح فروق الصرف', 'fx.loss': 'خسائر فروق الصرف', profit_allocation: 'تخصيص أرباح الشركاء', stocktake_gain: 'زيادة مخزون من الجرد', stocktake_loss: 'عجز مخزون من الجرد', opening_balance: 'الرصيد الافتتاحي' };
   if (map[a]) return map[a];
   if (a.indexOf('cash.') === 0) return 'الصندوق ' + a.slice(5);
   if (a.indexOf('expense:') === 0) return 'مصروف: ' + a.slice(8);
@@ -651,16 +651,50 @@ function lblPageCss() {
 }
 
 /* ---------- الأصناف والأسعار ---------- */
+function serverState() {
+  return fetch('/api/state', { credentials: 'same-origin' }).then(function (r) {
+    if (!r.ok) throw new Error('تعذر تحميل البيانات من الخادم');
+    return r.json();
+  }).then(function (s) {
+    var items = {};
+    (s.items || []).forEach(function (it) { items[it.code] = it; });
+    return Object.assign({}, ST, s, { items: items, test: true });
+  });
+}
 function addWarehouse(f) {
-  return run(function () {
-    var name = String(f.n.value || '').trim();
-    if (!name) throw new Error('اسم المستودع مطلوب');
+  var name = String(f.n.value || '').trim();
+  var location = String(f.loc.value || '').trim();
+  if (!name) { toast('اسم المستودع مطلوب', true); return false; }
+  serverState().then(function (s) {
+    ST = s;
     if (ST.warehouses.some(function (w) { return w.name.toLowerCase() === name.toLowerCase(); })) throw new Error('يوجد مستودع بهذا الاسم');
-    var id = 'wh-' + Date.now().toString(36);
-    ST.warehouses.push({ id: id, name: name, location: String(f.loc.value || '').trim(), active: true, createdAt: new Date().toISOString() });
-    ST.warehouseStocks[id] = {};
-    return name;
-  }, 'تمت إضافة المستودع', 'master', 'إضافة مستودع') || false;
+    var n = ST.warehouses.reduce(function (m, w) {
+      var x = /^WH-(\d+)$/.exec(w.id || '');
+      return x ? Math.max(m, +x[1]) : m;
+    }, 0) + 1;
+    var code = 'WH-' + String(n).padStart(3, '0');
+    return fetch('/api/op/warehouse.add', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: code, name: name, location: location })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'فشلت إضافة المستودع');
+        return j;
+      });
+    }).then(function () {
+      toast('تمت إضافة المستودع');
+      audit('إضافة مستودع', name, 'معتمدة');
+      return serverState();
+    }).then(function (next) {
+      ST = next;
+      save();
+      render();
+    });
+  }).catch(function (e) {
+    toast(e.message || String(e), true);
+  });
+  return false;
 }
 function toggleWarehouse(id) {
   return run(function () {
@@ -690,15 +724,30 @@ function transferWarehouse(f) {
   }, 'تم تحويل البضاعة بين المستودعين', 'master', 'تحويل مخزون') || false;
 }
 function requestWarehouseSupply(f) {
-  return run(function () {
-    var from=f.from.value, to=f.to.value, code=f.item.value, qty=Number(f.qty.value), date=f.date.value;
-    if (!from || !to || from===to) throw new Error('اختر مستودعين مختلفين');
-    if (!warehouseById(from) || !warehouseById(to) || warehouseById(from).active===false || warehouseById(to).active===false) throw new Error('المستودع غير نشط');
-    if (!ST.items[code] || !Number.isInteger(qty) || qty<=0 || !date) throw new Error('الصنف والكمية والتاريخ مطلوبة');
-    var id='WR-'+String((ST.warehouseRequests||[]).length+1).padStart(5,'0');
-    ST.warehouseRequests.push({id:id,date:date,item:code,qty:qty,from:from,to:to,status:'pending',requestedBy:me().name,requestedAt:new Date().toISOString(),history:[{status:'pending',by:me().name,at:new Date().toISOString(),note:'إنشاء الطلب'}]});
-    return id;
-  }, 'تم إرسال طلب التزويد للمدير', 'warehouse_request', 'طلب تزويد مستودع') || false;
+  var from = f.from.value, to = f.to.value, code = f.item.value, qty = Number(f.qty.value), date = f.date.value;
+  if (!from || !to || from === to) { toast('اختر مستودعين مختلفين', true); return false; }
+  if (!code || !Number.isInteger(qty) || qty <= 0 || !date) { toast('الصنف والكمية والتاريخ مطلوبة', true); return false; }
+  fetch('/api/op/request.supply', {
+    method: 'POST', credentials: 'same-origin',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ item: code, qty: qty, from: from, to: to, date: date })
+  }).then(function (r) {
+    return r.json().then(function (j) {
+      if (!r.ok) throw new Error(j.error || 'فشل إرسال طلب التزويد');
+      return j;
+    });
+  }).then(function (j) {
+    toast('تم إرسال طلب التزويد للمدير: ' + j.id);
+    audit('طلب تزويد مستودع', j.id, 'معتمدة');
+    return serverState().then(function (next) {
+      ST = next;
+      save();
+      render();
+    });
+  }).catch(function (e) {
+    toast(e.message || String(e), true);
+  });
+  return false;
 }
 function warehouseRequestAction(id, action) {
   var perms={approve:'warehouse_approve',dispatch:'master',receive:'warehouse_request'};
@@ -791,23 +840,66 @@ function vItems() {
     addForm + tools + '<div id="itemTable">' + itemTableHtml() + '</div></div>';
 }
 function addRate(f) {
-  var r = String(f.r.value).trim(), cur = f.c.value, d = f.d.value;
-  return run(function () {
-    if (!(Number(r) > 0)) throw new Error('السعر يجب أن يكون أكبر من صفر');
+  var r = String(f.r.value).trim(), cur = f.c.value, d = f.d.value, src2 = f.s.value.trim();
+  if (!(Number(r) > 0)) { toast('السعر يجب أن يكون أكبر من صفر', true); return false; }
+  serverState().then(function (s) {
+    ST = s;
     if (ST.rates.some(function (x) { return x.currency === cur && x.date === d; })) throw new Error('يوجد سعر مسجل لهذه العملة في هذا التاريخ، ولا يُستبدل');
-    ST.rates.push({ currency: cur, date: d, rate: String(Number(r)), source: f.s.value.trim() });
-    return 'سعر ' + cur + ' ' + d + ' = ' + Number(r);
-  }, 'تم حفظ سعر الصرف', 'rates', 'تسجيل سعر صرف') || false;
+    return fetch('/api/op/rate.add', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ currency: cur, date: d, rate: Number(r), source: src2 })
+    }).then(function (res) {
+      return res.json().then(function (j) {
+        if (!res.ok) throw new Error(j.error || 'فشل حفظ سعر الصرف');
+        return j;
+      });
+    });
+  }).then(function () {
+    toast('تم حفظ سعر الصرف');
+    audit('تسجيل سعر صرف', cur + ' ' + d, 'معتمدة');
+    return serverState();
+  }).then(function (next) {
+    ST = next;
+    save();
+    render();
+  }).catch(function (e) {
+    toast(e.message || String(e), true);
+  });
+  return false;
 }
 function addItem(f) {
   var code = f.c.value.trim(), bc = f.b.value.trim();
-  return run(function () {
+  var name = f.n.value.trim();
+  if (!code) { toast('الرمز مطلوب', true); return false; }
+  if (!name) { toast('اسم الصنف مطلوب', true); return false; }
+  serverState().then(function (s) {
+    ST = s;
     if (ST.items[code]) throw new Error('الرمز مستخدم لصنف آخر');
     if (!bc && f.auto && f.auto.checked) bc = bcNext();
     bcValidate(bc, code);
-    ST.items[code] = { code: code, name: f.n.value.trim(), barcode: bc };
-    return code;
-  }, 'تمت إضافة الصنف', 'master', 'إضافة صنف') || false;
+    return fetch('/api/op/item.add', {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ code: code, name: name, barcode: bc })
+    }).then(function (r) {
+      return r.json().then(function (j) {
+        if (!r.ok) throw new Error(j.error || 'فشلت إضافة الصنف');
+        return j;
+      });
+    });
+  }).then(function () {
+    toast('تمت إضافة الصنف');
+    audit('إضافة صنف', code, 'معتمدة');
+    return serverState();
+  }).then(function (next) {
+    ST = next;
+    save();
+    render();
+  }).catch(function (e) {
+    toast(e.message || String(e), true);
+  });
+  return false;
 }
 function scanInto(sel) {
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
@@ -4511,7 +4603,25 @@ function quickMenu() {
 }
 document.addEventListener('click', function (e) { var m = document.querySelector('.menu'); if (m && !e.target.closest('.qa')) m.remove(); else if (m && e.target.closest('.menu button')) m.remove(); });
 function go(t) { TAB = t; render(); window.scrollTo(0, 0); }
-window.addEventListener('DOMContentLoaded', function () { ST = load(); render(); if (DATA.blocked) showDataBanner('blocked'); });
+window.addEventListener('DOMContentLoaded', function () {
+  ST = load();
+  fetch('/api/me', { credentials: 'same-origin' }).then(function (r) {
+    if (r.status === 401) { document.getElementById('loginScreen').style.display = 'flex'; return null; }
+    return r.json();
+  }).then(function (j) {
+    if (j === null) return;
+    return serverState().then(function (s) { ST = s; save(); render(); if (DATA.blocked) showDataBanner('blocked'); });
+  }).catch(function () {
+    document.getElementById('loginScreen').style.display = 'flex';
+  });
+  document.getElementById('loginBtn').addEventListener('click', function () {
+    var id = document.getElementById('loginId').value.trim();
+    var pw = document.getElementById('loginPw').value;
+    fetch('/api/login', { method: 'POST', credentials: 'same-origin', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ id: id, password: pw }) })
+      .then(function (r) { if (!r.ok) throw new Error('بيانات الدخول غير صحيحة'); location.reload(); })
+      .catch(function (e) { document.getElementById('loginErr').textContent = e.message; });
+  });
+});
 window.addEventListener('beforeunload', function (e) { if (DATA.dirty) { e.preventDefault(); e.returnValue = ''; } });
 
 

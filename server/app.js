@@ -167,6 +167,19 @@ function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters
         return send(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
       }
 
+      if (m === 'GET' && (p === '/' || p === '/index.html')) {
+        const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'index.html'));
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'DENY',
+          'Referrer-Policy': 'no-referrer',
+          'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+        });
+        return res.end(html);
+      }
+
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'يلزم تسجيل الدخول' });
 

@@ -308,7 +308,7 @@ nav .nav-link.p,nav .nav-link.p:hover{background:var(--acc);color:#fff;font-weig
     <div class="qa"><button class="p" id="qabtn" onclick="quickMenu()">+ إنشاء فاتورة / قيد</button></div>
   </div>
 </header>
-<main id="main"></main>
+<div id="loginScreen" style="display:none;position:fixed;inset:0;background:#fff;z-index:9999;align-items:center;justify-content:center;flex-direction:column;gap:12px;padding:24px"><h2>تسجيل الدخول</h2><input id="loginId" placeholder="اسم المستخدم" style="width:100%;max-width:300px;padding:10px"><input id="loginPw" type="password" placeholder="كلمة المرور" style="width:100%;max-width:300px;padding:10px"><button id="loginBtn" style="padding:10px 24px">دخول</button><div id="loginErr" style="color:#b00020"></div></div><main id="main"></main>
 </div>
 </div>
 <div id="toast"></div>

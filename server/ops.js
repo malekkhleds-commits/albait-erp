@@ -193,6 +193,33 @@ const OPS = {
     S.rates.push({ currency: cur, date: d, rate: String(r), source: str(b.source, 'المصدر') });
     return { currency: cur, date: d, rate: String(r) };
   } },
+  'opening.stock': { perm: 'stocktake_approve', fn(S, b, u) {
+    const date = str(b.date, 'التاريخ');
+    const ref = str(b.ref, 'المرجع');
+    if (!Array.isArray(b.rows) || b.rows.length === 0) rule('الرصيد الافتتاحي يحتاج صفاً واحداً على الأقل');
+    if (S.book.closedThrough && date <= S.book.closedThrough) rule('تاريخ الرصيد الافتتاحي ضمن فترة مقفلة');
+    if ((S.book.entries || []).some((e) => e.ref === ref)) rule('هذا الرصيد الافتتاحي سبق ترحيله: ' + ref);
+    const seen = new Set();
+    const rows = b.rows.map((r) => {
+      const item = str(r.item, 'الصنف');
+      if (seen.has(item)) rule('صنف مكرر في الرصيد الافتتاحي: ' + item);
+      seen.add(item);
+      if (!S.items[item]) rule('الصنف غير موجود: ' + item);
+      const cur = (S.warehouseStocks.main || {})[item];
+      if (cur && cur.qty > 0) rule('الصنف له رصيد سابق، لا يُرحَّل افتتاحياً: ' + item);
+      if (!Number.isInteger(r.qty) || r.qty < 0) rule('الكمية يجب أن تكون عدداً صحيحاً غير سالب');
+      if (!Number.isInteger(r.costBase) || r.costBase < 0) rule('التكلفة يجب أن تكون عدداً صحيحاً غير سالب');
+      return { item, qty: r.qty, costBase: r.costBase };
+    });
+    const wh = b.warehouse ? str(b.warehouse, 'المستودع') : 'main';
+    if (!S.warehouses.some((w) => w.id === wh && w.active)) rule('المستودع غير موجود أو غير نشط: ' + wh);
+    const res = ERP.openingStock(ctx(S), { date, by: u.name, ref, memo: b.memo ? String(b.memo).trim() : '', rows });
+    S.warehouseStocks[wh] = S.warehouseStocks[wh] || {};
+    for (const r of rows) {
+      if (r.qty > 0) S.warehouseStocks[wh][r.item] = { qty: r.qty, value: r.costBase };
+    }
+    return { ref, total: res.total };
+  } },
   'item.add': { perm: 'master', fn(S, b) {
     const code = str(b.code, 'الرمز');
     const name = str(b.name, 'اسم الصنف');
