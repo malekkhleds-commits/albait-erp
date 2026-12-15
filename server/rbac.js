@@ -2,10 +2,10 @@
 // الصلاحيات تُفحص في الخادم قبل أي تنفيذ. الواجهة تخفي، لكنها لا تحمي.
 const LOCKED = ['partner_activate', 'roles', 'owner_injection'];
 const PERMS = ['master', 'rates', 'purchase', 'sale', 'return', 'exchange', 'expense', 'close', 'settle',
-  'partner_create', 'partner_activate', 'partner_money', 'reports', 'audit', 'roles', 'owner_injection'];
+  'partner_create', 'partner_activate', 'partner_money', 'reports', 'audit', 'roles', 'owner_injection', 'warehouse', 'stocktake', 'stocktake_approve'];
 const DEFAULT_ROLES = {
-  manager: ['master', 'rates', 'purchase', 'sale', 'return', 'exchange', 'expense', 'settle', 'partner_create', 'reports'],
-  accountant: ['rates', 'purchase', 'sale', 'return', 'exchange', 'expense', 'close', 'settle', 'partner_money', 'reports', 'audit'],
+  manager: ['master', 'rates', 'purchase', 'sale', 'return', 'exchange', 'expense', 'settle', 'partner_create', 'reports', 'warehouse', 'stocktake'],
+  accountant: ['rates', 'purchase', 'sale', 'return', 'exchange', 'expense', 'close', 'settle', 'partner_money', 'reports', 'audit', 'warehouse', 'stocktake', 'stocktake_approve'],
 };
 const ROLES_EDITABLE = ['manager', 'accountant'];
 

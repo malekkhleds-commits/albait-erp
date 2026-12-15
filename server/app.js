@@ -45,7 +45,7 @@ function readJson(req, max = MAX_BODY) {
 }
 function httpErr(status, msg) { const e = new Error(msg); e.status = status; return e; }
 
-const COST_KEYS = new Set(['costBase', 'cogsBase', 'grossProfitBase', 'retCost', 'profitBase', 'lossBase', 'partnerProfitBase', 'partnerLossBase']);
+const COST_KEYS = new Set(['costBase', 'cogsBase', 'grossProfitBase', 'retCost', 'profitBase', 'lossBase', 'gainBase', 'unitCost', 'partnerProfitBase', 'partnerLossBase']);
 const COST_ACCOUNTS = new Set(['inventory', 'cogs', 'profit_allocation', 'stocktake_loss']);
 
 /** صيغة YYYY-MM-DD لتاريخ حقيقي (يرفض 2026-02-30 وما شابه). */
@@ -83,7 +83,21 @@ function costFreeView(full) {
     const { profitPct, partnerLossPct, ...rest } = c;
     return rest;
   });
-  return { stock, entries, docs, contracts };
+  const warehouseStocks = {};
+  for (const wid of Object.keys(full.warehouseStocks || {})) {
+    warehouseStocks[wid] = {};
+    for (const it of Object.keys(full.warehouseStocks[wid])) {
+      warehouseStocks[wid][it] = { qty: full.warehouseStocks[wid][it].qty };
+    }
+  }
+  return {
+    stock, entries, docs, contracts,
+    warehouseStocks,
+    warehouses: (full.warehouses || []).map(stripCostFields),
+    warehouseRequests: (full.warehouseRequests || []).map(stripCostFields),
+    transfers: (full.transfers || []).map(stripCostFields),
+    stocktakes: (full.stocktakes || []).map(stripCostFields),
+  };
 }
 
 function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters = 600000 }) {
@@ -153,6 +167,19 @@ function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters
         return send(res, 200, { ok: true }, { 'Set-Cookie': `${COOKIE}=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0` });
       }
 
+      if (m === 'GET' && (p === '/' || p === '/index.html')) {
+        const html = require('fs').readFileSync(require('path').join(__dirname, '..', 'app', 'index.html'));
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Cache-Control': 'no-store',
+          'X-Content-Type-Options': 'nosniff',
+          'X-Frame-Options': 'DENY',
+          'Referrer-Policy': 'no-referrer',
+          'Content-Security-Policy': "default-src 'self'; script-src 'unsafe-inline'; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; connect-src 'self'; img-src 'self' data:; frame-ancestors 'none'",
+        });
+        return res.end(html);
+      }
+
       const user = currentUser(req);
       if (!user) return send(res, 401, { error: 'يلزم تسجيل الدخول' });
 
@@ -163,7 +190,7 @@ function createApp({ db: initialDb, dbPath = null, now = () => Date.now(), iters
         const full = {
           closedThrough: S.book.closedThrough, closures: S.book.closures,
           rates: S.rates, items: Object.values(S.items), stock: S.stock, contracts: S.contracts,
-          expCats: S.expCats, docs: S.book.docs, entries: S.book.entries,
+          expCats: S.expCats, docs: S.book.docs, entries: S.book.entries, warehouses: S.warehouses, warehouseStocks: S.warehouseStocks, warehouseRequests: S.warehouseRequests, transfers: S.transfers, stocktakes: S.stocktakes,
           trial: ERP.trialBalance(S.book),
         };
         // التكلفة والأرباح تُفرض هنا على الخادم. إخفاء الزر في الواجهة لا يحمي شيئاً.
