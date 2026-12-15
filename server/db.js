@@ -162,6 +162,16 @@ CREATE TABLE IF NOT EXISTS warehouse_request_history (
   note TEXT
 );
 CREATE INDEX IF NOT EXISTS warehouse_request_history_request ON warehouse_request_history(request_id, seq);
+CREATE TABLE IF NOT EXISTS shortages (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  request_id TEXT NOT NULL REFERENCES warehouse_requests(id),
+  warehouse_id TEXT NOT NULL REFERENCES warehouses(id),
+  item TEXT NOT NULL,
+  qty INTEGER NOT NULL CHECK (qty > 0),
+  status TEXT NOT NULL CHECK (status IN ('open','resolved')),
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS shortages_status ON shortages(status, created_at);
 
 CREATE TABLE IF NOT EXISTS stocktakes (
   id TEXT PRIMARY KEY,

@@ -54,6 +54,7 @@ function loadState(db) {
   }
 
   const histories = {};
+  const shortages = db.prepare('SELECT * FROM shortages ORDER BY id').all().map((r) => ({ id: r.id, requestId: r.request_id, warehouseId: r.warehouse_id, item: r.item, qty: r.qty, status: r.status, createdAt: r.created_at }));
   for (const h of db.prepare('SELECT * FROM warehouse_request_history ORDER BY seq').all()) {
     if (!histories[h.request_id]) histories[h.request_id] = [];
     histories[h.request_id].push({
@@ -96,7 +97,7 @@ function loadState(db) {
 
   return {
     book, ledger, stock, items, rates, contracts, expCats,
-    warehouses, warehouseStocks, warehouseRequests, transfers, stocktakes,
+    warehouses, warehouseStocks, warehouseRequests, transfers, stocktakes, shortages,
   };
 }
 
@@ -207,6 +208,8 @@ function persist(db, S0, S1) {
   // سجل التاريخ append-only: لا نسمح بتغيير الأحداث القديمة أو حذفها.
   const insHistory = db.prepare(`INSERT INTO warehouse_request_history
     (request_id,status,by_user,at,note) VALUES (?,?,?,?,?)`);
+  const insShortage = db.prepare("INSERT INTO shortages (id, request_id, warehouse_id, item, qty, status, created_at) VALUES (?,?,?,?,?,?,?) ON CONFLICT(id) DO NOTHING");
+  for (const s of S1.shortages || []) insShortage.run(s.id, s.requestId, s.warehouseId, s.item, s.qty, s.status, s.createdAt);
   const oldRequestsById = new Map(S0.warehouseRequests.map((r) => [r.id, r]));
   for (const r of S1.warehouseRequests) {
     const old = oldRequestsById.get(r.id);

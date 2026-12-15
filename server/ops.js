@@ -94,6 +94,10 @@ const OPS = {
     q.receivedAt = now;
     q.receivedQty = recv;
     q.history.push({ status: 'received', by: u.name, at: now, note: shortage > 0 ? 'نقص: ' + shortage : '' });
+    if (shortage > 0) {
+      S.shortages = S.shortages || [];
+      S.shortages.push({ id: S.shortages.length + 1, requestId: q.id, warehouseId: q.to, item: q.item, qty: shortage, status: 'open', createdAt: now });
+    }
     const t = S.transfers.find((x) => x.requestId === q.id);
     if (t) t.status = 'received';
     return { id, status: 'received', receivedQty: recv, shortage };
