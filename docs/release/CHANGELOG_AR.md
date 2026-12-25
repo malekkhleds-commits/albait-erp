@@ -57,3 +57,18 @@
 - بقية `server/*.js`: لم تتغير.
 - `netlify.toml`، `wrangler.toml`، `deploy/*`، سير عمل CI: لم تتغير.
 - مفتاح التخزين `albait-erp-TEST-v1`، ومفاتيح الصلاحيات، وآلية الحسابات والقيود: لم تتغير.
+
+---
+
+# الإصدار v5.6.14 (2026-12-25) — شاشة فاتورة البيع الجديدة كورقة إكسل
+
+## الملفات المعدّلة
+| الملف | السبب |
+|---|---|
+| `app/app.js` | منطقة الأصناف في فاتورة البيع الجديدة أصبحت جدول شبكي `table.sheet` (صفوف `<tr>` برأس أعمدة أزرق ثابت ورقم صف لكل سطر)؛ تحويل محددات المبيعات من `#lines` إلى `#saleLines` في `readLines`/`addLine`/`saleRecalc`/`saleDateChanged`/`bcAddToSale`/`saleCurr`/`saleInvoiceDate`/اختصارات POS وفحص render؛ ترقيم الصفوف تلقائياً؛ `pvClean` يزيل `.sheet-wrap` عند طباعة الصفحة؛ رفع الإصدار إلى 5.6.14. شاشة الشراء على `#lines` بلا تغيير. |
+| `app/app.html.tpl` | CSS الورقة الإكسل: رأس أزرق ثابت، حدود شبكة كاملة حول كل خلية، تظليل متناوب، أرقام جدولية، أرقام صفوف، الوضع الداكن، وقواعد الهاتف (44px لمس، تمرير أفقي). |
+| `app/index.html` و`app/Albait erp v5 light ui.html` | الناتج المبني v5.6.14. |
+| `app/tests/sales-excel-export.test.js` | اختبار علامات v5.6.14: بنية الصفوف، الجدول، ترقيم الصفوف، مسارات القراءة، وإزالة الورقة عند الطباعة. |
+| `android-app/app/src/main/AndroidManifest.xml` | versionCode 26، versionName 5.6.14. |
+
+> ملاحظة: التحديث الكامل للملفات المبنية الكبيرة (الملف الواحد >1.4MB) يُنشر عبر Netlify/Cloudflare Pages أو من الجهاز المحلي وفق `docs/DEPLOYMENT_AR.md` — انظر `docs/release/RELEASE-NOTES-5.6.14-AR.md` للتفاصيل.
