@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="refresh" content="1; url=app/index.html">
+<title>نظام البيت الراقي ERP — جارٍ التحويل...</title>
+<style>
+  :root { --blue: #1D4ED8; --blue2: #2563EB; }
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body {
+    font-family: "Segoe UI", Tahoma, Arial, sans-serif;
+    min-height: 100vh;
+    display: flex; align-items: center; justify-content: center;
+    background: linear-gradient(135deg, #eff6ff 0%, #dbeafe 100%);
+    color: #0f172a; padding: 24px;
+  }
+  .card {
+    background: rgba(255,255,255,.85);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(29,78,216,.18);
+    border-radius: 18px;
+    padding: 40px 32px;
+    max-width: 460px; width: 100%;
+    text-align: center;
+    box-shadow: 0 12px 40px rgba(29,78,216,.12);
+  }
+  .logo { font-size: 44px; margin-bottom: 12px; color: var(--blue); font-weight: 800; }
+  h1 { color: var(--blue); font-size: 22px; margin-bottom: 8px; }
+  p { color: #475569; font-size: 14px; line-height: 1.9; margin-bottom: 18px; }
+  .bar { height: 6px; border-radius: 999px; background: #dbeafe; overflow: hidden; margin-bottom: 18px; }
+  .bar span { display: block; height: 100%; width: 40%; border-radius: 999px;
+    background: linear-gradient(90deg, var(--blue), var(--blue2));
+    animation: slide 1s ease-in-out infinite alternate; }
+  @keyframes slide { from { margin-inline-start: 0 } to { margin-inline-start: 60% } }
+  a.btn {
+    display: inline-block; background: var(--blue); color: #fff; text-decoration: none;
+    padding: 12px 28px; border-radius: 12px; font-weight: 700; font-size: 15px;
+  }
+  a.btn:hover { background: #1e40af; }
+  small { display: block; margin-top: 16px; color: #94a3b8; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="card">
+    <div class="logo">البيت الراقي</div>
+    <h1>نظام البيت الراقي ERP</h1>
+    <p>جارٍ فتح النظام تلقائيًا... إن لم ينتقل تلقائيًا خلال ثوانٍ، اضغط الزر أدناه.</p>
+    <div class="bar"><span></span></div>
+    <a class="btn" href="app/index.html">فتح النظام الآن</a>
+    <small>الإصدار v5 — يعمل بالكامل في المتصفح</small>
+  </div>
+  <script>window.location.replace("app/index.html");</script>
+</body>
+</html>
