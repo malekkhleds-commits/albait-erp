@@ -1,6 +1,8 @@
-# Netlify deploys static frontend files only. The SQLite Node server is not deployed here.
+# Netlify publishes the prebuilt static frontend only.
+# The build command below copies the committed app/index.html into dist/ —
+# no Python, no Node, no external scripts: it cannot fail on Netlify's build image.
 [build]
-  command = "sh scripts/build-dist.sh"
+  command = "mkdir -p dist && cp app/index.html dist/index.html && test -s dist/index.html"
   publish = "dist"
 
 [[headers]]
@@ -16,3 +18,9 @@
   for = "/index.html"
   [headers.values]
     Cache-Control = "no-cache, no-store, must-revalidate"
+
+# Any unknown path falls back to the app itself (no 404 on deep links).
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
