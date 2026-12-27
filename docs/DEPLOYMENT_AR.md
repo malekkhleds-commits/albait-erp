@@ -2,44 +2,38 @@
 
 ## ما الذي تنشره هذه الإعدادات؟
 
-هذا المشروع يحتوي على واجهة ويب ثابتة. إعدادات GitHub Pages وNetlify وCloudflare Pages تنشر مجلد `dist/` فقط. لا تنشر مجلد `server/` ولا قاعدة SQLite ولا بيانات المستخدمين.
+هذا المشروع يحتوي على واجهة ويب ثابتة. إعدادات GitHub Pages وNetlify وCloudflare Pages تنشر ملف `app/index.html` الجاهز (ملف واحد يحتوي كل شيء). لا تنشر مجلد `server/` ولا قاعدة SQLite ولا بيانات المستخدمين.
 
 **تنبيه بيانات مهم:** الواجهة الثابتة الحالية تحفظ بياناتها في `localStorage` داخل المتصفح. لذلك لكل متصفح/جهاز بياناته المستقلة؛ النشر العام لا ينشئ قاعدة بيانات مشتركة ولا مزامنة بين المستخدمين. لا تضع بيانات عمل حقيقية حساسة على استضافة ثابتة على أساس أنها ستُحفظ مركزياً.
 
-## تجهيز محلي قبل أي نشر
+## GitHub Pages (الأسهل — إعداد مرة واحدة فقط)
 
-المتطلبات: Python 3.12+ وNode.js 22+.
+جذر المستودع جاهز للنشر مباشرة: صفحة `index.html` تحوّل تلقائياً إلى `app/index.html`، وملف `.nojekyll` يخّطي معالجة Jekyll.
 
-```sh
-python3 app/build.py
-for f in app/tests/*.test.js; do node "$f" || exit 1; done
-node core/tests/erp-core.test.js
-node core/tests/warehouse.test.js
-node core/tests/scenarios.test.js
-node server/tests/server.test.js
-node server/tests/backup.test.js
-node server/tests/receipts-backup.test.js
-sh scripts/build-dist.sh
-```
+1. افتح المستودع على GitHub ثم **Settings → Pages**.
+2. في **Build and deployment → Source** اختر **Deploy from a branch**.
+3. اختر الفرع `main` والمجلد **/(root)** ثم اضغط **Save**.
+4. خلال دقيقة يعمل الموقع على: `https://malekkhleds-commits.github.io/albait-erp/`
+5. كل دفعة جديدة إلى `main` تُحدّث الموقع تلقائياً — لا حاجة لأي خطوة إضافية.
 
-مجلد النشر النهائي هو `dist/`. لا تعدّل `dist/index.html` يدوياً؛ عدّل المصدر ثم أعد البناء.
-
-## GitHub
-
-1. أنشئ مستودعاً جديداً على GitHub.
-2. فك ضغط المشروع وارفع محتويات مجلد المشروع إلى جذر المستودع، بما فيها `.github/` و`wrangler.toml` و`netlify.toml`.
-3. ادفع إلى الفرع `main`.
-4. سير العمل `CI` يشغّل الاختبارات عند كل دفع وطلب دمج.
-5. لنشر GitHub Pages: افتح Settings → Pages، واختر **GitHub Actions** كمصدر النشر. بعد ذلك ينشر سير العمل `Deploy GitHub Pages` تلقائياً عند الدفع إلى `main`.
+بديل متقدم: نشر عبر سير العمل `Deploy GitHub Pages` (تبويب Actions → Run workflow). هذا المسار يتطلب اختيار **Source: GitHub Actions** في صفحة Pages قبل أول تشغيل، وهو اختياري لأن مسار الفرع أعلاه كافٍ.
 
 ## Netlify
 
-1. من Netlify اختر Add new site → Import an existing project.
-2. اربط حساب GitHub واختر المستودع.
-3. استخدم الإعدادات التالية (تُقرأ تلقائياً من `netlify.toml`):
-   - Build command: `sh scripts/build-dist.sh`
-   - Publish directory: `dist`
-4. ابدأ النشر. كل دفع جديد إلى `main` يؤدي إلى بناء ونشر جديد.
+### الطريقة المضمونة بدون ربط GitHub (Netlify Drop) — أقل من دقيقة
+
+1. حمّل ملف `albait-erp-site.zip` (يحتوي `index.html` الجاهز فقط).
+2. افتح `https://app.netlify.com/drop` وسجّل دخولاً مجاناً.
+3. اسحب الملف وأفلته في منطقة الإفلات → الموقع يعمل فوراً على رابط مثل `https://RANDOM-NAME.netlify.app`.
+4. لتغيير الاسم: Site configuration → Change site name.
+
+### الربط مع GitHub (نشر تلقائي عند كل دفعة)
+
+1. Add new site → Import an existing project → **Deploy with GitHub**.
+2. عند طلب صلاحيات GitHub: اختر **All repositories** أو أضف `albait-erp` إلى Selected repositories ثم Save — أغلب حالات الفشل سببها عدم إتمام هذه الخطوة.
+3. ارجع إلى Netlify واختر المستودع `malekkhleds-commits/albait-erp` ثم اضغط **Deploy** مباشرة.
+4. لا تغيّر أي إعداد بناء: تُقرأ تلقائياً من `netlify.toml` (أمر نسخ بسيط يضع `app/index.html` الجاهز في `dist`، ومجلد النشر `dist`).
+5. إن فشل بناء: افتح تبويب Deploys وافتح آخر نشر لقراءة السجل؛ وتأكد أن Build command ومجلد النشر يطابقان `netlify.toml`.
 
 ## Cloudflare Pages
 
